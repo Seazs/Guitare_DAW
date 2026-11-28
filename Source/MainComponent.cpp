@@ -100,19 +100,25 @@ public:
             g.fillRect(0, 0, width, height);
         }
 
-        if (rowNumber < pluginList.getNumTypes())
+        const auto pluginTypes = pluginList.getTypes();
+        if (rowNumber < pluginTypes.size())
         {
-            auto& desc = pluginList.getTypes()[rowNumber];
+            const auto& desc = pluginTypes[rowNumber];
             g.setColour(juce::Colours::white);
             g.drawText(desc.name, 4, 0, width - 8, height, juce::Justification::centredLeft);
         }
     }
 
-    const juce::PluginDescription* getPluginDescription(int index) const
+    bool getPluginDescription(int index, juce::PluginDescription& description) const
     {
-        if (index >= 0 && index < pluginList.getNumTypes())
-            return &pluginList.getTypes()[index];
-        return nullptr;
+        const auto pluginTypes = pluginList.getTypes();
+        if (index >= 0 && index < pluginTypes.size())
+        {
+            description = pluginTypes[index];
+            return true;
+        }
+
+        return false;
     }
 
 private:
@@ -448,8 +454,9 @@ void MainComponent::setupVSTTab()
         int selectedRow = pluginListBox.getSelectedRow();
         if (auto* model = dynamic_cast<PluginListModel*>(pluginListModel.get()))
         {
-            if (auto* desc = model->getPluginDescription(selectedRow))
-                addVSTPlugin(*desc);
+            juce::PluginDescription description;
+            if (model->getPluginDescription(selectedRow, description))
+                addVSTPlugin(description);
         }
     };
     vstTabComponent->addAndMakeVisible(addPluginButton);
