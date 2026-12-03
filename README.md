@@ -13,6 +13,8 @@ GuitarFX is a JUCE-based Windows desktop guitar effects application. It processe
 
 ### Tracks
 
+![Image: Tracks tab screenshot](imgs/Tracks.png)
+
 Each track has its own input, effect chain and volume. All active tracks play together.
 
 - Choose an input: Auto, one device input, stereo 1+2, or none (for plugins that generate sound).
