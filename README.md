@@ -11,32 +11,24 @@ GuitarFX is a JUCE-based Windows desktop guitar effects application. It processe
 - Audio device settings are restored between runs.
 - If the audio device disconnects, the application retries the saved device configuration in the background so it can recover after the interface is reconnected.
 
-### Built-in effects
+### Tracks
 
-![Image: Effects tab screenshot](imgs/Pedalboard.png)
+Each track has its own input, effect chain and volume. All active tracks play together.
 
-The Effects tab includes the following processors:
+- Choose an input: Auto, one device input, stereo 1+2, or none (for plugins that generate sound).
+- Press **+** to add a pedal or a VST3 plugin. The same effect can be used several times.
+- Drag effects to reorder them or move them to another track.
+- **M** mutes, **S** solos, **Loop** chooses whether the looper records the track.
+- A track that is switched off keeps its settings and uses no CPU for its effects.
+- Keys **1-9** play one guitar track only. For tracks without input they switch the track on or off.
+- The **...** menu duplicates a track, or saves and loads its chain as a preset.
 
-- Distortion
-- Overdrive
-- Noise gate
-- Cabinet effect
-- Delay
-- Reverb
-
-Each effect can be enabled or bypassed and exposes its relevant controls.
+Built-in pedals: Noise Gate, Overdrive, Distortion, Transpose, Cabinet, Delay, Reverb.
 
 ### VST3 plugins
 
-![Image: VST Plugins tab screenshot](imgs/Plugin.png)
-
-The VST Plugins tab scans standard VST3 locations and lets you:
-
-1. Select a discovered plugin.
-2. Add it to the processing chain.
-3. Enable or bypass it.
-4. Open its editor when supported.
-5. Remove it from the chain.
+The plugin list is saved after the first scan. Use **Rescan plugins** in the **+** menu to update it.
+MIDI input is not supported yet.
 
 On Windows, the default scan locations are:
 
@@ -54,13 +46,13 @@ The Looper tab supports up to ten lanes:
 - The first recording establishes the master loop length.
 - Press **Space** while playing to arm the next available lane.
 - Press **Esc** or click **Stop** to stop recording/playback.
-- Use **Delete Track** to clear an individual lane.
+- Use **Delete** to clear an individual lane.
 - Use **Clear All (Del)** to clear all lanes.
 - Adjust lane level and mute individual lanes.
 - Drag the waveform handles to trim the start and end.
 - Use **Audition Seam** to repeatedly hear the trimmed loop's ending followed by its beginning; choose a 250 ms, 500 ms, 1 second, or 2 second preview.
 - Automatically trim captured audio based on its signal level.
-- Add lanes with **Add Lane**.
+- Add lanes with **+ Lane**.
 - Loop audio is autosaved approximately every two seconds while a loop exists.
 - Use **Load Autosave** to restore the most recent recovery copy after restarting.
 - Use **Set Save Folder** to choose and view the default song library folder.
@@ -69,7 +61,7 @@ The Looper tab supports up to ten lanes:
 
 Loop sets contain a `state.xml` metadata file and one 32-bit floating-point WAV file per populated lane. The automatic recovery copy is stored in an `Autosave` folder inside the selected song library. Starting a new recording invalidates the previous autosave so it cannot be mistaken for the new session.
 
-The application saves audio-device settings, VST3 chain state, and looper lane settings in a JUCE XML state file under the user application-data directory.
+The application saves audio-device settings, tracks (effects and their settings), and looper lane settings in a JUCE XML state file under the user application-data directory.
 
 ## Requirements
 
@@ -100,17 +92,19 @@ For more information on building JUCE applications, see the [JUCE Tutorials](htt
 
 1. Connect the audio interface before launching the application.
 2. Open **Settings** and select the desired input/output device and buffer size.
-3. Use **Pedalboard** to enable the built-in effects.
-4. Open **Plugins** to scan and add optional VST3 effects.
-5. Use **Looper** to record and layer loops.
+3. Use **Tracks** to create tracks and add pedals or VST3 plugins.
+4. Use **Looper** to record and layer loops.
 
 Use headphones or suitable monitoring to avoid feedback.
+
+For a test run that leaves the real settings and the sound card alone, start with `--no-audio --state-dir=<absolute folder>`.
 
 ## Repository layout
 
 ```text
 Source/                 Application and effect source code
 Source/Effects/         Built-in audio effects
+Source/Tracks/          Track engine and Tracks page
 Source/Looper/          Multi-lane looper
 Source/VST/             VST3 discovery and hosting
 JuceLibraryCode/        JUCE generated project glue

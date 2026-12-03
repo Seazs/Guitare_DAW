@@ -111,7 +111,7 @@ private:
     juce::TextButton clearButton { "Clear All (Del)" };
     juce::ToggleButton autoTrimCapturedToggle { "Auto-trim new lanes" };
     juce::ToggleButton seamAuditionToggle { "Audition Seam" };
-    juce::Label seamPreviewLabel;
+    juce::Rectangle<int> toolbarArea;
     juce::ComboBox seamPreviewLengthBox;
     juce::TextButton saveLoopButton { "Save Loop Set" };
     juce::TextButton loadLoopButton { "Load Loop Set" };

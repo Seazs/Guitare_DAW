@@ -1,67 +1,20 @@
 #include "MainComponent.h"
-#include "Effects/DistortionEffect.h"
-#include "Effects/DelayEffect.h"
-#include "Effects/ReverbEffect.h"
-#include "Effects/Overdrive.h"
-#include "Effects/CabinetEffect.h"
-#include "Effects/NoiseGateEffect.h"
-#include "Effects/PitchEffect.h"
-#include "VST/VSTEffect.h"
+#include "UiStyle.h"
 #include "Looper/LooperTab.h"
 #include <array>
 #include <cmath>
 
 namespace
 {
-    class EffectsWorkspace : public juce::Component
+    constexpr int maxInputs = 16;
+
+    juce::String getCommandLineOption(const juce::String& name)
     {
-    public:
-        void paint(juce::Graphics& g) override
-        {
-            g.fillAll(juce::Colour(0xff11151b));
-
-            for (int i = 0; i < getNumChildComponents(); ++i)
-            {
-                if (auto* child = getChildComponent(i))
-                {
-                    if (auto* effect = dynamic_cast<EffectBase*>(child))
-                    {
-                        auto card = juce::Rectangle<float>(
-                            static_cast<float>(child->getX() - 12),
-                            static_cast<float>(child->getY() - 48),
-                            static_cast<float>(child->getWidth() + 24),
-                            static_cast<float>(child->getHeight() + 58));
-
-                        juce::ColourGradient gradient(
-                            juce::Colour(0xff252d38), card.getX(), card.getY(),
-                            juce::Colour(0xff1b222c), card.getRight(), card.getBottom(), false);
-                        g.setGradientFill(gradient);
-                        g.fillRoundedRectangle(card, 12.0f);
-                        g.setColour(juce::Colour(0xff3c4858));
-                        g.drawRoundedRectangle(card.reduced(0.5f), 12.0f, 1.0f);
-
-                        auto header = card.withHeight(38.0f);
-                        g.setColour(juce::Colour(0xff7187a6));
-                        g.fillRoundedRectangle(header.reduced(12, 10).removeFromLeft(3).toFloat(), 1.5f);
-
-                        g.setColour(juce::Colour(0xffedf3fa));
-                        g.setFont(juce::Font(14.0f, juce::Font::bold));
-                        g.drawText(effect->getName(), juce::roundToInt(header.getX()) + 22,
-                                   juce::roundToInt(header.getY()) + 8, juce::roundToInt(header.getWidth()) - 34, 22,
-                                   juce::Justification::centredLeft, false);
-                    }
-                    else
-                    {
-                        auto card = child->getBounds().toFloat();
-                        g.setColour(juce::Colour(0xff202733));
-                    g.fillRoundedRectangle(card, 10.0f);
-                    g.setColour(juce::Colour(0xff354252));
-                    g.drawRoundedRectangle(card.reduced(0.5f), 10.0f, 1.0f);
-                    }
-                }
-            }
-        }
-    };
+        for (const auto& argument : juce::JUCEApplicationBase::getCommandLineParameterArray())
+            if (argument.startsWith(name + "="))
+                return argument.fromFirstOccurrenceOf("=", false, false).unquoted();
+        return {};
+    }
 
     juce::String findBestDeviceName(const juce::StringArray& deviceNames, const juce::String& preferredName)
     {
@@ -77,60 +30,15 @@ namespace
     }
 }
 
-class PluginListModel : public juce::ListBoxModel
-{
-public:
-    PluginListModel(juce::KnownPluginList& list) : pluginList(list) {}
-
-    int getNumRows() override
-    {
-        return pluginList.getNumTypes();
-    }
-
-    void paintListBoxItem(int rowNumber, juce::Graphics& g, int width, int height, bool rowIsSelected) override
-    {
-        if (rowIsSelected)
-        {
-            g.setColour(juce::Colour(0xff2f82ff).withAlpha(0.65f));
-            g.fillRoundedRectangle(2.0f, 2.0f, static_cast<float>(width - 4), static_cast<float>(height - 4), 6.0f);
-        }
-        else
-        {
-            g.setColour(rowNumber % 2 == 0 ? juce::Colour(0xff1b222c) : juce::Colour(0xff202733));
-            g.fillRect(0, 0, width, height);
-        }
-
-        const auto pluginTypes = pluginList.getTypes();
-        if (rowNumber < pluginTypes.size())
-        {
-            const auto& desc = pluginTypes[rowNumber];
-            g.setColour(juce::Colours::white);
-            g.drawText(desc.name, 4, 0, width - 8, height, juce::Justification::centredLeft);
-        }
-    }
-
-    bool getPluginDescription(int index, juce::PluginDescription& description) const
-    {
-        const auto pluginTypes = pluginList.getTypes();
-        if (index >= 0 && index < pluginTypes.size())
-        {
-            description = pluginTypes[index];
-            return true;
-        }
-
-        return false;
-    }
-
-private:
-    juce::KnownPluginList& pluginList;
-};
-
 class SettingsWorkspace : public juce::Component
 {
 public:
     explicit SettingsWorkspace(juce::AudioDeviceManager& deviceManager)
     {
-        lookAndFeel.setColour(juce::ResizableWindow::backgroundColourId, juce::Colour(0xff171c24));
+        lookAndFeel.setColour(juce::ListBox::backgroundColourId, juce::Colour(0xff171c24));
+        lookAndFeel.setColour(juce::ListBox::textColourId, UiStyle::textBright);
+        lookAndFeel.setColour(juce::ListBox::outlineColourId, UiStyle::outline);
+        lookAndFeel.setColour(juce::ResizableWindow::backgroundColourId, UiStyle::card);
         lookAndFeel.setColour(juce::Label::textColourId, juce::Colour(0xffd7e0eb));
         lookAndFeel.setColour(juce::GroupComponent::outlineColourId, juce::Colour(0xff3a4656));
         lookAndFeel.setColour(juce::GroupComponent::textColourId, juce::Colour(0xffeef3f8));
@@ -146,9 +54,17 @@ public:
         lookAndFeel.setColour(juce::PopupMenu::textColourId, juce::Colour(0xffeef3f8));
 
         selector = std::make_unique<juce::AudioDeviceSelectorComponent>(
-            deviceManager, 1, 2, 1, 2, true, false, true, false);
+            deviceManager, 1, maxInputs, 1, 2, false, false, false, false);
         selector->setLookAndFeel(&lookAndFeel);
+        selector->setItemHeight(28);
         addAndMakeVisible(selector.get());
+
+        UiStyle::setupTitle(titleLabel, "Settings");
+        addAndMakeVisible(titleLabel);
+        hintLabel.setText("Audio device", juce::dontSendNotification);
+        hintLabel.setFont(UiStyle::makeFont(12.0f));
+        hintLabel.setColour(juce::Label::textColourId, UiStyle::textDim);
+        addAndMakeVisible(hintLabel);
     }
 
     ~SettingsWorkspace() override
@@ -158,26 +74,28 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(juce::Colour(0xff171c24));
-
-        auto panel = getLocalBounds().toFloat().withTrimmedBottom(1.0f);
-        g.setColour(juce::Colour(0xff202733));
-        g.fillRoundedRectangle(panel, 12.0f);
-        g.setColour(juce::Colour(0xff354252));
-        g.drawRoundedRectangle(panel.reduced(0.5f), 12.0f, 1.0f);
+        g.fillAll(UiStyle::background);
+        UiStyle::drawCard(g, cardArea);
     }
 
     void resized() override
     {
-        auto area = getLocalBounds().reduced(28, 24);
+        auto area = getLocalBounds().reduced(8, 4);
+        auto header = area.removeFromTop(42);
+        titleLabel.setBounds(header.removeFromLeft(110));
+        hintLabel.setBounds(header);
+        area.removeFromTop(4);
+        cardArea = area;
+        area = area.reduced(16, 14);
         const int width = juce::jmin(760, area.getWidth());
-        selector->setBounds(
-            juce::Rectangle<int>(area.getCentreX() - width / 2, area.getY(), width, area.getHeight()));
+        selector->setBounds(area.withSizeKeepingCentre(width, area.getHeight()));
     }
 
 private:
     juce::LookAndFeel_V4 lookAndFeel;
     std::unique_ptr<juce::AudioDeviceSelectorComponent> selector;
+    juce::Label titleLabel, hintLabel;
+    juce::Rectangle<int> cardArea;
 };
 
 MainComponent::MainComponent()
@@ -196,8 +114,19 @@ MainComponent::MainComponent()
     appLookAndFeel.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff4a586b));
     appLookAndFeel.setColour(juce::ListBox::backgroundColourId, juce::Colour(0xff171c24));
     appLookAndFeel.setColour(juce::ListBox::textColourId, juce::Colour(0xffdbe5f0));
+    appLookAndFeel.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff3b82f6));
+    appLookAndFeel.setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff344456));
+    appLookAndFeel.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    appLookAndFeel.setColour(juce::PopupMenu::backgroundColourId, juce::Colour(0xff202733));
+    appLookAndFeel.setColour(juce::PopupMenu::textColourId, juce::Colour(0xffeef3f8));
+    appLookAndFeel.setColour(juce::TextEditor::backgroundColourId, juce::Colour(0xff171c24));
+    appLookAndFeel.setColour(juce::AlertWindow::backgroundColourId, juce::Colour(0xff202733));
+    juce::LookAndFeel::setDefaultLookAndFeel(&appLookAndFeel);
     setLookAndFeel(&appLookAndFeel);
 
+    tabs.setColour(juce::TabbedComponent::backgroundColourId, UiStyle::background);
+    tabs.setOutline(0);
+    tabs.setIndent(0);
     addAndMakeVisible(tabs);
     setWantsKeyboardFocus(true);
 
@@ -218,6 +147,24 @@ MainComponent::MainComponent()
 
     addAndMakeVisible(tunerComponent);
 
+    masterLabel.setText("Master", juce::dontSendNotification);
+    masterLabel.setFont(juce::Font(juce::FontOptions(12.0f)));
+    masterLabel.setJustificationType(juce::Justification::centredRight);
+    masterLabel.setColour(juce::Label::textColourId, juce::Colour(0xffaeb9c8));
+    addAndMakeVisible(masterLabel);
+
+    masterSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+    masterSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 62, 22);
+    masterSlider.setRange(-60.0, 12.0, 0.1);
+    masterSlider.setSkewFactorFromMidPoint(-12.0);
+    masterSlider.setTextValueSuffix(" dB");
+    masterSlider.setDoubleClickReturnValue(true, 0.0);
+    masterSlider.onValueChange = [this]
+    {
+        engine.masterGain.store(juce::Decibels::decibelsToGain((float) masterSlider.getValue(), -60.0f));
+    };
+    addAndMakeVisible(masterSlider);
+
     const auto configureNavigationButton = [this](juce::TextButton& button, int tabIndex)
     {
         button.setClickingTogglesState(true);
@@ -230,60 +177,58 @@ MainComponent::MainComponent()
         addAndMakeVisible(button);
     };
 
-    configureNavigationButton(pedalboardButton, 1);
-    configureNavigationButton(pluginsButton, 2);
-    configureNavigationButton(looperButton, 3);
+    configureNavigationButton(tracksButton, 1);
+    configureNavigationButton(looperButton, 2);
     configureNavigationButton(settingsButton, 0);
 
     // Audio settings tab
     audioSettingsComponent = std::make_unique<SettingsWorkspace>(deviceManager);
 
-    tabs.addTab("Settings", juce::Colour(0xff171c24), audioSettingsComponent.get(), false);
+    tabs.addTab("Settings", UiStyle::background, audioSettingsComponent.get(), false);
 
-    // Effects container
-    effectsContainer = std::make_unique<EffectsWorkspace>();
-    effectsViewport.setViewedComponent(effectsContainer.get(), false);
-    effectsViewport.setScrollBarsShown(true, false);
-
-    // Create effects
-    effects.push_back(std::make_unique<DistortionEffect>());
-    effects.push_back(std::make_unique<OverdriveEffect>());
-    effects.push_back(std::make_unique<NoiseGateEffect>());
-    effects.push_back(std::make_unique<PitchEffect>());
-    effects.push_back(std::make_unique<CabinetEffect>());
-    effects.push_back(std::make_unique<DelayEffect>());
-    effects.push_back(std::make_unique<ReverbEffect>());
-
-
-    for (auto& effect : effects)
-        effectsContainer->addAndMakeVisible(effect.get());
-
-    tabs.addTab("Pedalboard", juce::Colour(0xff171c24), &effectsViewport, false);
-
-    // VST tab
-    setupVSTTab();
+    // Tracks tab
+    vstPluginManager.loadOrScan(getDataDirectory().getChildFile("plugins.xml"));
+    tracksWorkspace = std::make_unique<TracksWorkspace>(engine, vstPluginManager,
+                                                        getDataDirectory().getChildFile("Presets"));
+    tabs.addTab("Tracks", UiStyle::background, tracksWorkspace.get(), false);
 
     // Looper tab
     setupLoopTab();
 
+    engine.looperCallback = [this](juce::AudioBuffer<float>& buffer, int numSamples)
+    {
+        looperTabComponent->process(buffer, 0, numSamples);
+    };
+    engine.tunerCallback = [this](const juce::AudioBuffer<float>& buffer, int numSamples)
+    {
+        tunerComponent.pushSamples(buffer, 0, numSamples);
+    };
+
     selectWorkspace(1);
-    setSize(800, 600);
+    setSize(1200, 780);
     startTimerHz(10);
 
     loadPersistedState();
+    masterSlider.setValue(juce::Decibels::gainToDecibels(engine.masterGain.load(), -60.0f),
+                          juce::dontSendNotification);
+
+    // For testing the interface without touching the sound card
+    audioDisabled = juce::JUCEApplicationBase::getCommandLineParameterArray().contains("--no-audio");
+    if (audioDisabled)
+        return;
 
     if (juce::RuntimePermissions::isRequired(juce::RuntimePermissions::recordAudio)
         && !juce::RuntimePermissions::isGranted(juce::RuntimePermissions::recordAudio))
     {
         juce::RuntimePermissions::request(juce::RuntimePermissions::recordAudio,
             [this](bool granted) {
-                setAudioChannels(granted ? 2 : 0, 2);
+                setAudioChannels(granted ? maxInputs : 0, 2);
                 restoreAudioDeviceState();
             });
     }
     else
     {
-        setAudioChannels(2, 2);
+        setAudioChannels(maxInputs, 2);
         restoreAudioDeviceState();
     }
 }
@@ -294,45 +239,45 @@ MainComponent::~MainComponent()
     savePersistedState();
     shutdownAudio();
     setLookAndFeel(nullptr);
+    juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
 }
 
 void MainComponent::selectWorkspace(int tabIndex)
 {
     tabs.setCurrentTabIndex(tabIndex, false);
-    pedalboardButton.setToggleState(tabIndex == 1, juce::dontSendNotification);
-    pluginsButton.setToggleState(tabIndex == 2, juce::dontSendNotification);
-    looperButton.setToggleState(tabIndex == 3, juce::dontSendNotification);
+    tracksButton.setToggleState(tabIndex == 1, juce::dontSendNotification);
+    looperButton.setToggleState(tabIndex == 2, juce::dontSendNotification);
     settingsButton.setToggleState(tabIndex == 0, juce::dontSendNotification);
+}
+
+// "--state-dir=<folder>" keeps a test run away from the real settings.
+juce::File MainComponent::getDataDirectory() const
+{
+    const auto option = getCommandLineOption("--state-dir");
+    if (juce::File::isAbsolutePath(option))
+        return juce::File(option);
+
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+        .getChildFile(ProjectInfo::projectName);
 }
 
 juce::File MainComponent::getPersistedStateFile() const
 {
-    auto baseDirectory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile(ProjectInfo::projectName);
-
-    return baseDirectory.getChildFile("state.xml");
+    return getDataDirectory().getChildFile("state.xml");
 }
 
 void MainComponent::loadPersistedState()
 {
-    persistedStateXml.reset();
-
     const auto stateFile = getPersistedStateFile();
-    if (!stateFile.existsAsFile())
+    if (stateFile.existsAsFile())
     {
-        restoreVSTState();
-        restoreLooperState();
-        return;
+        persistedStateXml = juce::XmlDocument::parse(stateFile);
+
+        if (persistedStateXml == nullptr)
+            stateFile.copyFileTo(stateFile.getSiblingFile("state-unreadable.xml"));
     }
 
-    persistedStateXml = juce::XmlDocument::parse(stateFile);
-    if (persistedStateXml == nullptr)
-    {
-        juce::Logger::writeToLog("Failed to parse persisted state file: " + stateFile.getFullPathName());
-        return;
-    }
-
-    restoreVSTState();
+    restoreTracks();
     restoreLooperState();
 }
 
@@ -340,23 +285,15 @@ void MainComponent::savePersistedState() const
 {
     auto root = std::make_unique<juce::XmlElement>("GUITARFX_STATE");
 
-    auto audioState = deviceManager.createStateXml();
-    if (audioState != nullptr)
-    {
-        auto audioWrapper = std::make_unique<juce::XmlElement>("AUDIO_DEVICE_STATE");
+    auto audioWrapper = std::make_unique<juce::XmlElement>("AUDIO_DEVICE_STATE");
+    if (auto audioState = deviceManager.createStateXml())
         audioWrapper->addChildElement(audioState.release());
-        root->addChildElement(audioWrapper.release());
-    }
+    else if (persistedStateXml != nullptr)
+        if (auto* previous = persistedStateXml->getChildByName("AUDIO_DEVICE_STATE"))
+            audioWrapper = std::make_unique<juce::XmlElement>(*previous);
+    root->addChildElement(audioWrapper.release());
 
-    if (vstEffectsContainer != nullptr)
-    {
-        auto vstWrapper = std::make_unique<juce::XmlElement>("VST_CHAIN");
-
-        for (const auto& vstEffect : vstEffects)
-            vstWrapper->addChildElement(vstEffect->createStateXml().release());
-
-        root->addChildElement(vstWrapper.release());
-    }
+    root->addChildElement(engine.createStateXml().release());
 
     if (looperTabComponent != nullptr)
         root->addChildElement(looperTabComponent->createStateXml().release());
@@ -376,7 +313,7 @@ void MainComponent::restoreAudioDeviceState()
         {
             if (auto* audioState = audioWrapper->getFirstChildElement())
             {
-                if (deviceManager.initialise(2, 2, audioState, true).isEmpty())
+                if (deviceManager.initialise(maxInputs, 2, audioState, true).isEmpty())
                     return;
             }
         }
@@ -385,30 +322,29 @@ void MainComponent::restoreAudioDeviceState()
     configureDefaultAudioDevice();
 }
 
-void MainComponent::restoreVSTState()
+void MainComponent::restoreTracks()
 {
-    if (persistedStateXml == nullptr || vstEffectsContainer == nullptr)
-        return;
-
-    if (auto* vstWrapper = persistedStateXml->getChildByName("VST_CHAIN"))
+    if (persistedStateXml != nullptr)
     {
-        for (auto* pluginState = vstWrapper->getFirstChildElement(); pluginState != nullptr; pluginState = pluginState->getNextElement())
+        if (auto* tracksXml = persistedStateXml->getChildByName("TRACKS"))
         {
-            auto* descriptionWrapper = pluginState->getChildByName("PLUGIN_DESCRIPTION");
-            if (descriptionWrapper == nullptr)
-                continue;
+            engine.restoreStateFromXml(*tracksXml);
+            tracksWorkspace->refresh();
+            return;
+        }
 
-            auto* descriptionXml = descriptionWrapper->getFirstChildElement();
-            if (descriptionXml == nullptr)
-                continue;
-
-            juce::PluginDescription description;
-            if (!description.loadFromXml(*descriptionXml))
-                continue;
-
-            addVSTPlugin(description, pluginState);
+        if (auto* legacyChain = persistedStateXml->getChildByName("VST_CHAIN"))
+        {
+            const auto stateFile = getPersistedStateFile();
+            stateFile.copyFileTo(stateFile.getSiblingFile("state-before-tracks.xml"));
+            engine.importLegacyChain(*legacyChain);
         }
     }
+
+    if (engine.getTracks().empty())
+        engine.addTrack("Guitar", Track::inputAuto);
+
+    tracksWorkspace->refresh();
 }
 
 void MainComponent::restoreLooperState()
@@ -420,119 +356,13 @@ void MainComponent::restoreLooperState()
         looperTabComponent->restoreStateFromXml(*looperState);
 }
 
-void MainComponent::setupVSTTab()
-{
-    vstTabComponent = std::make_unique<juce::Component>();
-
-    // scanButton.onClick = [this]()
-    // {
-    //     scanButton.setEnabled(false);
-    //     scanButton.setButtonText("Scanning...");
-
-    //     juce::Thread::launch([this]()
-    //     {
-    //         
-
-    //         juce::MessageManager::callAsync([this]()
-    //         {
-    //             scanButton.setEnabled(true);
-    //             scanButton.setButtonText("Scan for Plugins");
-    //             updatePluginList();
-    //         });
-    //     });
-    // };
-    // vstTabComponent->addAndMakeVisible(scanButton);
-    vstPluginManager.scanDefaultPaths();
-
-    pluginListModel = std::make_unique<PluginListModel>(vstPluginManager.getKnownPlugins());
-    pluginListBox.setModel(pluginListModel.get());
-    pluginListBox.setRowHeight(24);
-    vstTabComponent->addAndMakeVisible(pluginListBox);
-
-    addPluginButton.onClick = [this]()
-    {
-        int selectedRow = pluginListBox.getSelectedRow();
-        if (auto* model = dynamic_cast<PluginListModel*>(pluginListModel.get()))
-        {
-            juce::PluginDescription description;
-            if (model->getPluginDescription(selectedRow, description))
-                addVSTPlugin(description);
-        }
-    };
-    vstTabComponent->addAndMakeVisible(addPluginButton);
-
-    vstEffectsContainer = std::make_unique<juce::Component>();
-    vstEffectsViewport.setViewedComponent(vstEffectsContainer.get(), false);
-    vstEffectsViewport.setScrollBarsShown(true, false);
-    vstTabComponent->addAndMakeVisible(vstEffectsViewport);
-
-    tabs.addTab("Plugins", juce::Colour(0xff171c24), vstTabComponent.get(), false);
-}
-
 void MainComponent::setupLoopTab()
 {
     looperTabComponent = std::make_unique<LooperTabComponent>();
-    tabs.addTab("Looper", juce::Colour(0xff171c24), looperTabComponent.get(), false);
+    tabs.addTab("Looper", UiStyle::background, looperTabComponent.get(), false);
 }
 
 
-
-void MainComponent::updatePluginList()
-{
-    pluginListBox.updateContent();
-    pluginListBox.repaint();
-}
-
-VSTEffect* MainComponent::addVSTPlugin(const juce::PluginDescription& description, const juce::XmlElement* stateToRestore)
-{
-    auto vstEffect = std::make_unique<VSTEffect>(vstPluginManager, description);
-    vstEffect->setOnRemoveCallback([this](VSTEffect* effect) { removeVSTPlugin(effect); });
-    vstEffect->prepareToPlay(currentSampleRate, currentBlockSize);
-
-    auto* effect = vstEffect.get();
-
-    if (stateToRestore != nullptr)
-        effect->restoreStateFromXml(*stateToRestore);
-
-    vstEffectsContainer->addAndMakeVisible(effect);
-    vstEffects.push_back(std::move(vstEffect));
-    updateVSTEffectsLayout();
-
-    return effect;
-}
-
-void MainComponent::removeVSTPlugin(VSTEffect* effect)
-{
-    auto it = std::find_if(vstEffects.begin(), vstEffects.end(),
-        [effect](const std::unique_ptr<VSTEffect>& e) { return e.get() == effect; });
-
-    if (it != vstEffects.end())
-    {
-        vstEffectsContainer->removeChildComponent(it->get());
-        vstEffects.erase(it);
-        updateVSTEffectsLayout();
-    }
-}
-
-void MainComponent::updateVSTEffectsLayout()
-{
-    const int margin = 16;
-    const int spacing = 8;
-    const int effectHeight = 50;
-
-    int requiredHeight = margin * 2 + static_cast<int>(vstEffects.size()) * (effectHeight + spacing);
-    const int containerWidth = juce::jmax(1, vstEffectsViewport.getWidth());
-    const int containerHeight = juce::jmax(requiredHeight, vstEffectsViewport.getHeight());
-    vstEffectsContainer->setSize(containerWidth, containerHeight);
-
-    auto bounds = vstEffectsContainer->getLocalBounds().reduced(margin);
-
-    for (auto& effect : vstEffects)
-    {
-        effect->setBounds(bounds.removeFromTop(effectHeight));
-        bounds.removeFromTop(spacing);
-    }
-}
 
 void MainComponent::configureDefaultAudioDevice()
 {
@@ -580,15 +410,12 @@ void MainComponent::configureDefaultAudioDevice()
 
 void MainComponent::prepareToPlay(int samplesPerBlockExpected, double sampleRate)
 {
-    currentSampleRate = sampleRate;
-    currentBlockSize = samplesPerBlockExpected;
     tunerComponent.prepareToPlay(sampleRate);
 
-    for (auto& effect : effects)
-        effect->prepareToPlay(sampleRate, samplesPerBlockExpected);
-
-    for (auto& vstEffect : vstEffects)
-        vstEffect->prepareToPlay(sampleRate, samplesPerBlockExpected);
+    int numInputs = 0;
+    if (auto* device = deviceManager.getCurrentAudioDevice())
+        numInputs = device->getActiveInputChannels().countNumberOfSetBits();
+    engine.prepareToPlay(sampleRate, samplesPerBlockExpected, numInputs);
 
     if (looperTabComponent != nullptr)
         looperTabComponent->prepareToPlay(sampleRate, samplesPerBlockExpected);
@@ -596,49 +423,12 @@ void MainComponent::prepareToPlay(int samplesPerBlockExpected, double sampleRate
 
 void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill)
 {
-    auto* buffer = bufferToFill.buffer;
-
-    // The guitar input is mono, but the device may expose it on either input channel.
-    if (buffer->getNumChannels() >= 2 && bufferToFill.numSamples > 0)
-    {
-        const auto leftLevel = buffer->getMagnitude(0, bufferToFill.startSample, bufferToFill.numSamples);
-        const auto rightLevel = buffer->getMagnitude(1, bufferToFill.startSample, bufferToFill.numSamples);
-
-        if (leftLevel > 0.0f || rightLevel > 0.0f)
-        {
-            const int sourceChannel = rightLevel > leftLevel ? 1 : 0;
-            const int otherChannel = 1 - sourceChannel;
-
-            buffer->copyFrom(otherChannel, bufferToFill.startSample, *buffer, sourceChannel,
-                             bufferToFill.startSample, bufferToFill.numSamples);
-
-            if (sourceChannel == 1)
-                buffer->copyFrom(1, bufferToFill.startSample, *buffer, 0,
-                                 bufferToFill.startSample, bufferToFill.numSamples);
-        }
-    }
-
-    tunerComponent.pushSamples(*buffer, bufferToFill.startSample, bufferToFill.numSamples);
-
-    // Process built-in effects
-    for (auto& effect : effects)
-        effect->process(*buffer, bufferToFill.startSample, bufferToFill.numSamples);
-
-    // Process VST effects
-    for (auto& vstEffect : vstEffects)
-        vstEffect->process(*buffer, bufferToFill.startSample, bufferToFill.numSamples);
-
-    if (looperTabComponent != nullptr)
-        looperTabComponent->process(*buffer, bufferToFill.startSample, bufferToFill.numSamples);
+    engine.process(bufferToFill);
 }
 
 void MainComponent::releaseResources()
 {
-    for (auto& effect : effects)
-        effect->releaseResources();
-
-    for (auto& vstEffect : vstEffects)
-        vstEffect->releaseResources();
+    engine.releaseResources();
 
     if (looperTabComponent != nullptr)
         looperTabComponent->releaseResources();
@@ -646,6 +436,23 @@ void MainComponent::releaseResources()
 
 void MainComponent::timerCallback()
 {
+    if (engine.masterClipped.exchange(false))
+        clipTicksLeft = 15;
+    else if (clipTicksLeft > 0)
+        --clipTicksLeft;
+    masterLabel.setText(clipTicksLeft > 0 ? "CLIP" : "Master", juce::dontSendNotification);
+    masterLabel.setColour(juce::Label::textColourId,
+                          juce::Colour(clipTicksLeft > 0 ? 0xffff5c63 : 0xffaeb9c8));
+
+    masterMeter = juce::jmax(engine.masterPeak.exchange(0.0f), masterMeter * 0.6f);
+    repaint(masterMeterArea);
+
+    if (audioDisabled)
+    {
+        audioStatusLabel.setText("Audio disabled", juce::dontSendNotification);
+        return;
+    }
+
     auto* audioDevice = deviceManager.getCurrentAudioDevice();
     if (audioDeviceNeedsRecovery.load()
         || audioDevice == nullptr
@@ -653,12 +460,24 @@ void MainComponent::timerCallback()
         || !audioDevice->isPlaying())
         tryRestoreAudioDevice();
 
+    audioDevice = deviceManager.getCurrentAudioDevice();
     audioStatusLabel.setText(
         audioDevice != nullptr && audioDevice->isOpen()
             ? audioDevice->getName() + "  |  " + juce::String(audioDevice->getCurrentSampleRate(), 0) + " Hz"
             : "Audio device unavailable",
         juce::dontSendNotification);
 
+    // Read again: the device may have been reopened above.
+    if (auto* device = deviceManager.getCurrentAudioDevice())
+    {
+        juce::StringArray names;
+        const auto all = device->getInputChannelNames();
+        const auto enabledInputs = device->getActiveInputChannels();
+        for (int i = 0; i < all.size(); ++i)
+            if (enabledInputs[i])
+                names.add(all[i]);
+        tracksWorkspace->setInputNames(names);
+    }
 }
 
 void MainComponent::tryRestoreAudioDevice()
@@ -705,6 +524,17 @@ void MainComponent::paint(juce::Graphics& g)
     g.fillRoundedRectangle(statusArea, 18.0f);
     g.setColour(juce::Colour(0xff3a4655));
     g.drawRoundedRectangle(statusArea.reduced(0.5f), 18.0f, 1.0f);
+
+    auto meter = masterMeterArea.toFloat();
+    g.setColour(juce::Colour(0xff10141a));
+    g.fillRoundedRectangle(meter, 3.0f);
+    const float level = juce::jlimit(0.0f, 1.0f,
+        juce::jmap(juce::Decibels::gainToDecibels(masterMeter, -60.0f), -60.0f, 0.0f, 0.0f, 1.0f));
+    if (level > 0.0f)
+    {
+        g.setColour(juce::Colour(masterMeter > 1.0f ? 0xffe0565b : (masterMeter > 0.7f ? 0xffe8a33d : 0xff65d89b)));
+        g.fillRoundedRectangle(meter.withWidth(meter.getWidth() * level), 3.0f);
+    }
 }
 
 void MainComponent::resized()
@@ -712,13 +542,18 @@ void MainComponent::resized()
     auto content = getLocalBounds();
     auto topBar = content.removeFromTop(72);
     appTitle.setBounds(topBar.removeFromLeft(150).reduced(20, 8));
+    topBar.removeFromRight(336);
+    auto masterArea = topBar.removeFromRight(juce::jmin(330, topBar.getWidth())).reduced(0, 12);
+    masterMeterArea = masterArea.removeFromBottom(8).withTrimmedLeft(62);
+    masterLabel.setBounds(masterArea.removeFromLeft(56));
+    masterArea.removeFromLeft(4);
+    masterSlider.setBounds(masterArea);
+    appSubtitle.setVisible(topBar.getWidth() > 160);
     appSubtitle.setBounds(topBar.removeFromLeft(180).reduced(0, 12));
     audioStatusLabel.setBounds(juce::Rectangle<int>(getWidth() - 318, 18, 294, 36).reduced(8, 6));
 
     auto navigation = content.removeFromLeft(192).reduced(16, 18);
-    pedalboardButton.setBounds(navigation.removeFromTop(42));
-    navigation.removeFromTop(7);
-    pluginsButton.setBounds(navigation.removeFromTop(42));
+    tracksButton.setBounds(navigation.removeFromTop(42));
     navigation.removeFromTop(7);
     looperButton.setBounds(navigation.removeFromTop(42));
     navigation.removeFromTop(7);
@@ -728,76 +563,6 @@ void MainComponent::resized()
 
     tabs.setTabBarDepth(0);
     tabs.setBounds(content.reduced(16, 12));
-
-    if (effectsContainer == nullptr)
-        return;
-
-    const auto getEffectHeight = [](const EffectBase* effect)
-    {
-        if (dynamic_cast<const DelayEffect*>(effect) != nullptr)
-            return 140;
-
-        if (dynamic_cast<const OverdriveEffect*>(effect) != nullptr)
-            return 140;
-
-        if (dynamic_cast<const CabinetEffect*>(effect) != nullptr)
-            return 140;
-
-        if (dynamic_cast<const PitchEffect*>(effect) != nullptr)
-            return 176;
-
-        if (dynamic_cast<const NoiseGateEffect*>(effect) != nullptr)
-            return 140;
-
-        return 104;
-    };
-
-    const int margin = 16;
-    const int spacing = 12;
-
-    int requiredHeight = margin * 2;
-    for (size_t i = 0; i < effects.size(); ++i)
-    {
-        requiredHeight += getEffectHeight(effects[i].get());
-        if (i + 1 < effects.size())
-            requiredHeight += spacing;
-    }
-
-    const int containerWidth = juce::jmax(1, effectsViewport.getWidth());
-    const int containerHeight = juce::jmax(requiredHeight, effectsViewport.getHeight());
-    effectsContainer->setSize(containerWidth, containerHeight);
-
-    auto effectBounds = effectsContainer->getLocalBounds().reduced(margin);
-
-    for (size_t i = 0; i < effects.size(); ++i)
-    {
-        constexpr int headerHeight = 38;
-        auto cardBounds = effectBounds.removeFromTop(getEffectHeight(effects[i].get()));
-        effects[i]->setBounds(cardBounds.withTrimmedTop(headerHeight).reduced(12, 10));
-        if (i + 1 < effects.size())
-            effectBounds.removeFromTop(spacing);
-    }
-    effectsContainer->repaint();
-
-    // Layout VST tab
-    if (vstTabComponent != nullptr)
-    {
-        auto vstBounds = vstTabComponent->getLocalBounds().reduced(16);
-        auto topSection = vstBounds.removeFromTop(200);
-
-        scanButton.setBounds(topSection.removeFromTop(30));
-        topSection.removeFromTop(8);
-
-        auto listSection = topSection.removeFromTop(120);
-        pluginListBox.setBounds(listSection);
-        topSection.removeFromTop(8);
-
-        addPluginButton.setBounds(topSection.removeFromTop(30));
-
-        vstBounds.removeFromTop(16);
-        vstEffectsViewport.setBounds(vstBounds);
-        updateVSTEffectsLayout();
-    }
 }
 
 bool MainComponent::keyPressed(const juce::KeyPress& key)
@@ -805,5 +570,5 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
     if (looperTabComponent != nullptr && looperTabComponent->handleKeyPress(key))
         return true;
 
-    return false;
+    return tracksWorkspace != nullptr && tracksWorkspace->handleKeyPress(key);
 }

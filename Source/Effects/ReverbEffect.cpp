@@ -1,30 +1,8 @@
 #include "ReverbEffect.h"
 
-ReverbEffect::ReverbEffect()
+void ReverbEffect::prepareToPlay(double sampleRate, int /*blockSize*/)
 {
-    intensitySlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    intensitySlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
-    intensitySlider.setRange(0.0, 1.0, 0.01);
-    intensitySlider.setValue(intensity.load());
-    intensitySlider.onValueChange = [this] {
-        intensity.store(static_cast<float>(intensitySlider.getValue()));
-    };
-
-    intensityLabel.setText("Intensity", juce::dontSendNotification);
-    intensityLabel.setJustificationType(juce::Justification::centredLeft);
-
-    enabledButton.setToggleState(enabled.load(), juce::dontSendNotification);
-    enabledButton.onClick = [this] {
-        enabled.store(enabledButton.getToggleState());
-    };
-
-    addAndMakeVisible(enabledButton);
-    addAndMakeVisible(intensitySlider);
-    addAndMakeVisible(intensityLabel);
-}
-
-void ReverbEffect::prepareToPlay(double /*sampleRate*/, int /*blockSize*/)
-{
+    reverb.setSampleRate(sampleRate);
     reverb.reset();
 }
 
@@ -33,7 +11,7 @@ void ReverbEffect::process(juce::AudioBuffer<float>& buffer, int startSample, in
     if (!isEnabled())
         return;
 
-    const float mix = juce::jlimit(0.0f, 1.0f, intensity.load());
+    const float mix = juce::jlimit(0.0f, 1.0f, intensity.get());
 
     juce::Reverb::Parameters params;
     params.roomSize = 0.2f + (0.7f * mix);
@@ -62,18 +40,7 @@ void ReverbEffect::releaseResources()
     reverb.reset();
 }
 
-void ReverbEffect::resized()
+void ReverbEffect::reset()
 {
-    auto bounds = getLocalBounds();
-    const int rowHeight = 30;
-    const int labelWidth = 120;
-    const int labelGap = 8;
-
-    enabledButton.setBounds(bounds.removeFromTop(rowHeight));
-    bounds.removeFromTop(6);
-
-    auto row = bounds.removeFromTop(rowHeight);
-    intensityLabel.setBounds(row.removeFromLeft(labelWidth));
-    row.removeFromLeft(labelGap);
-    intensitySlider.setBounds(row);
+    reverb.reset();
 }

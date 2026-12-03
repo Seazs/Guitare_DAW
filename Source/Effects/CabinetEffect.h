@@ -5,32 +5,31 @@
 class CabinetEffect : public EffectBase
 {
 public:
-    CabinetEffect();
+    CabinetEffect() = default;
 
+    juce::String getTypeId() const override { return "cabinet"; }
     juce::String getName() const override { return "Cabinet"; }
     void prepareToPlay(double sampleRate, int blockSize) override;
     void process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override;
     void releaseResources() override;
+    void reset() override;
 
-    void resized() override;
+    std::unique_ptr<juce::Component> createExtraEditor() override;
+    std::unique_ptr<juce::XmlElement> createStateXml() const override;
+    void restoreStateFromXml(const juce::XmlElement& xml) override;
+
+    void loadIRFromFile(const juce::File& file);
+    juce::File getIRFile() const { return irFile; }
+    bool isIRLoaded() const { return irLoaded.load(); }
 
 private:
-    void loadIRFile();
-    void loadIRFromFile(const juce::File& file);
-
-    juce::ToggleButton enabledButton{ "Cabinet On" };
-    juce::Slider mixSlider;
-    juce::Label mixLabel;
-    juce::TextButton loadButton{ "Load IR..." };
-    juce::Label fileNameLabel;
-
-    std::atomic<float> mix{ 1.0f };
+    EffectParameter& mix = addParameter("mix", "Mix", 0.0f, 1.0f, 0.01f, 1.0f);
 
     juce::dsp::Convolution convolution;
-    juce::dsp::ProcessSpec currentSpec{ 44100.0, 128, 2 };
-    bool irLoaded = false;
-
-    std::unique_ptr<juce::FileChooser> fileChooser;
+    juce::dsp::ProcessSpec currentSpec { 44100.0, 128, 2 };
+    juce::AudioBuffer<float> dryBuffer;
+    std::atomic<bool> irLoaded { false };
+    juce::File irFile;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CabinetEffect)
 };

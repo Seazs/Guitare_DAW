@@ -1,13 +1,12 @@
 #include "LooperTab.h"
+#include "../UiStyle.h"
 
 namespace
 {
     constexpr float trimThreshold = 0.0125f;
-    constexpr int laneHeight = 270;
+    constexpr int laneHeight = 156;
     constexpr int laneSpacing = 10;
-    constexpr int layoutMargin = 16;
-    constexpr int headerHeight = 226;
-    constexpr int clipHeight = 74;
+    constexpr int toolbarHeight = 92;
 }
 
 class LooperTabComponent::LaneComponent : public juce::Component
@@ -16,16 +15,19 @@ public:
     LaneComponent(LooperTabComponent& ownerIn, int laneIndexIn)
         : owner(ownerIn), laneIndex(laneIndexIn)
     {
-        titleLabel.setJustificationType(juce::Justification::centredLeft);
+        titleLabel.setFont(UiStyle::makeFont(15.0f, true));
+        titleLabel.setColour(juce::Label::textColourId, UiStyle::textBright);
         addAndMakeVisible(titleLabel);
 
-        statusLabel.setJustificationType(juce::Justification::centredLeft);
+        statusLabel.setFont(UiStyle::makeFont(12.0f));
+        statusLabel.setColour(juce::Label::textColourId, UiStyle::textDim);
         addAndMakeVisible(statusLabel);
 
-        levelLabel.setText("Level", juce::dontSendNotification);
-        levelLabel.setJustificationType(juce::Justification::centredLeft);
-        addAndMakeVisible(levelLabel);
-
+        muteButton.setClickingTogglesState(true);
+        muteButton.setTooltip("Mute");
+        muteButton.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffc2833a));
+        levelSlider.setTooltip("Level");
+        levelSlider.setDoubleClickReturnValue(true, 1.0);
         levelSlider.setRange(0.0, 2.0, 0.01);
         levelSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 72, 22);
         levelSlider.onValueChange = [this]
@@ -74,23 +76,15 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        auto bounds = getLocalBounds().toFloat();
         const bool ready = owner.tracks[laneIndex].ready.load();
         const bool recording = owner.tracks[laneIndex].recording.load();
 
-        juce::Colour baseColour = recording ? juce::Colour(0xff8f5cff)
-                                            : ready ? juce::Colour(0xff2f82ff)
-                                                    : juce::Colour(0xff252a33);
+        const auto accent = recording ? juce::Colour(0xffe0565b)
+                                      : ready ? juce::Colour(0xff3b82f6) : juce::Colour(0xff566273);
 
-        juce::ColourGradient backgroundGradient(
-            baseColour.withAlpha(0.20f), bounds.getX(), bounds.getY(),
-            juce::Colour(0xff171b22), bounds.getRight(), bounds.getBottom(), false);
-
-        g.setGradientFill(backgroundGradient);
-        g.fillRoundedRectangle(bounds.reduced(1.0f), 12.0f);
-
-        g.setColour(juce::Colour(0xff515a68));
-        g.drawRoundedRectangle(bounds.reduced(1.0f), 12.0f, 1.0f);
+        UiStyle::drawCard(g, getLocalBounds(), recording ? juce::Colour(0xff33252d) : UiStyle::card);
+        g.setColour(accent);
+        g.fillRoundedRectangle(6.0f, 10.0f, 4.0f, (float) getHeight() - 20.0f, 2.0f);
 
         auto waveformArea = getWaveformArea().toFloat();
         g.setColour(juce::Colour(0xff0f1319));
@@ -179,30 +173,23 @@ public:
 
     void resized() override
     {
-        auto area = getLocalBounds().reduced(10);
+        auto area = getLocalBounds().reduced(14, 10);
+        area.removeFromLeft(8);
 
-        auto titleRow = area.removeFromTop(20);
-        titleLabel.setBounds(titleRow.removeFromLeft(90));
-        statusLabel.setBounds(titleRow);
-        area.removeFromTop(2);
+        auto top = area.removeFromTop(30);
+        area.removeFromTop(10);
+        waveformArea = area.reduced(8, 4);
 
-        auto waveformRow = area.removeFromTop(clipHeight);
-        waveformRow.removeFromLeft(96);
-        waveformRow.removeFromRight(6);
-        waveformRow.removeFromBottom(1);
-        waveformArea = waveformRow;
-
-        constexpr int levelRowHeight = 26;
-        levelLabel.setBounds(area.removeFromTop(18));
-        levelSlider.setBounds(area.removeFromTop(levelRowHeight));
-
-        auto buttonRow = area.removeFromBottom(26);
-        muteButton.setBounds(buttonRow.removeFromLeft(80));
-        buttonRow.removeFromLeft(8);
-        autoTrimButton.setBounds(buttonRow.removeFromLeft(100));
-        buttonRow.removeFromLeft(8);
-        clearButton.setButtonText("Delete Track");
-        clearButton.setBounds(buttonRow.removeFromLeft(96));
+        titleLabel.setBounds(top.removeFromLeft(74));
+        clearButton.setBounds(top.removeFromRight(76));
+        top.removeFromRight(6);
+        autoTrimButton.setBounds(top.removeFromRight(92));
+        top.removeFromRight(12);
+        levelSlider.setBounds(top.removeFromRight(juce::jmin(260, top.getWidth() / 2)));
+        top.removeFromRight(8);
+        muteButton.setBounds(top.removeFromRight(30));
+        top.removeFromRight(8);
+        statusLabel.setBounds(top);
     }
 
 private:
@@ -394,11 +381,10 @@ private:
 
     juce::Label titleLabel;
     juce::Label statusLabel;
-    juce::Label levelLabel;
     juce::Slider levelSlider;
-    juce::ToggleButton muteButton { "Mute" };
+    juce::TextButton muteButton { "M" };
     juce::TextButton autoTrimButton { "Auto Trim" };
-    juce::TextButton clearButton { "Clear" };
+    juce::TextButton clearButton { "Delete" };
     
 };
 
@@ -408,11 +394,11 @@ LooperTabComponent::LooperTabComponent()
         .getChildFile(ProjectInfo::projectName)
         .getChildFile("Loops");
 
-    headerLabel.setText("Looper", juce::dontSendNotification);
-    headerLabel.setFont(juce::Font(24.0f, juce::Font::bold));
+    UiStyle::setupTitle(headerLabel, "Looper");
     addAndMakeVisible(headerLabel);
 
-    transportLabel.setJustificationType(juce::Justification::topLeft);
+    transportLabel.setFont(UiStyle::makeFont(12.0f));
+    transportLabel.setColour(juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(transportLabel);
 
     recordArmButton.onClick = [this]
@@ -448,9 +434,7 @@ LooperTabComponent::LooperTabComponent()
     };
     addAndMakeVisible(seamAuditionToggle);
 
-    seamPreviewLabel.setText("Preview", juce::dontSendNotification);
-    seamPreviewLabel.setJustificationType(juce::Justification::centredLeft);
-    addAndMakeVisible(seamPreviewLabel);
+    seamPreviewLengthBox.setTooltip("Seam preview length");
 
     seamPreviewLengthBox.addItem("250 ms", 1);
     seamPreviewLengthBox.addItem("500 ms", 2);
@@ -484,15 +468,19 @@ LooperTabComponent::LooperTabComponent()
     chooseLoopDirectoryButton.onClick = [this] { chooseLoopDirectory(); };
     addAndMakeVisible(chooseLoopDirectoryButton);
 
-    loopDirectoryLabel.setJustificationType(juce::Justification::centredLeft);
+    loopDirectoryLabel.setFont(UiStyle::makeFont(12.0f));
+    loopDirectoryLabel.setColour(juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(loopDirectoryLabel);
     updateLoopDirectoryLabel();
 
     lanesContainer = std::make_unique<juce::Component>();
     lanesViewport.setViewedComponent(lanesContainer.get(), false);
-    lanesViewport.setScrollBarsShown(true, true);
+    lanesViewport.setScrollBarsShown(true, false);
     addAndMakeVisible(lanesViewport);
 
+    AddLaneButton.setButtonText("+ Lane");
+    AddLaneButton.setColour(juce::TextButton::buttonColourId, UiStyle::primaryButton);
+    AddLaneButton.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
     AddLaneButton.onClick = [this]
     {
         setTrackCount(currentTrackCount + 1);
@@ -967,79 +955,56 @@ bool LooperTabComponent::handleKeyPress(const juce::KeyPress& key)
 
 void LooperTabComponent::paint(juce::Graphics& g)
 {
-    auto area = getLocalBounds().toFloat();
-
-    g.fillAll(juce::Colour(0xff11151b));
-
-    juce::ColourGradient gradient(
-        juce::Colour(0xff1d252f), area.getX(), area.getY(),
-        juce::Colour(0xff171c24), area.getRight(), area.getBottom(), false);
-    g.setGradientFill(gradient);
-    g.fillRoundedRectangle(area.reduced(8.0f), 16.0f);
-
-    g.setColour(juce::Colour(0xff354252));
-    g.drawRoundedRectangle(area.reduced(8.5f), 16.0f, 1.0f);
+    g.fillAll(UiStyle::background);
+    UiStyle::drawCard(g, toolbarArea);
 }
 
 void LooperTabComponent::resized()
 {
-    auto area = getLocalBounds().reduced(layoutMargin);
+    auto area = getLocalBounds().reduced(8, 4);
+    auto header = area.removeFromTop(42);
+    AddLaneButton.setBounds(header.removeFromRight(110).reduced(0, 4));
+    headerLabel.setBounds(header.removeFromLeft(100));
+    transportLabel.setBounds(header);
+    area.removeFromTop(4);
 
-    auto headerArea = area.removeFromTop(headerHeight);
-    headerLabel.setBounds(headerArea.removeFromTop(30));
-    headerArea.removeFromTop(6);
-    transportLabel.setBounds(headerArea.removeFromTop(30));
-    headerArea.removeFromTop(10);
+    toolbarArea = area.removeFromTop(toolbarHeight);
+    auto toolbar = toolbarArea.reduced(14, 10);
+    const auto place = [](juce::Rectangle<int>& row, juce::Component& component, int width)
+    {
+        component.setBounds(row.removeFromLeft(width));
+        row.removeFromLeft(8);
+    };
 
-    auto buttonRow = headerArea.removeFromTop(28);
-    recordArmButton.setBounds(buttonRow.removeFromLeft(160));
-    buttonRow.removeFromLeft(8);
-    stopButton.setBounds(buttonRow.removeFromLeft(110));
-    buttonRow.removeFromLeft(8);
-    clearButton.setBounds(buttonRow.removeFromLeft(130));
-    buttonRow.removeFromLeft(8);
-    autoTrimCapturedToggle.setBounds(buttonRow.removeFromLeft(180));
-    buttonRow.removeFromLeft(8);
-    AddLaneButton.setBounds(buttonRow.removeFromLeft(120));
+    auto transportRow = toolbar.removeFromTop(32);
+    place(transportRow, recordArmButton, 146);
+    place(transportRow, stopButton, 84);
+    place(transportRow, clearButton, 112);
+    place(transportRow, autoTrimCapturedToggle, 146);
+    place(transportRow, seamAuditionToggle, 118);
+    place(transportRow, seamPreviewLengthBox, 80);
 
-    headerArea.removeFromTop(8);
-    auto seamRow = headerArea.removeFromTop(28);
-    seamAuditionToggle.setBounds(seamRow.removeFromLeft(130));
-    seamRow.removeFromLeft(8);
-    seamPreviewLabel.setBounds(seamRow.removeFromLeft(58));
-    seamRow.removeFromLeft(4);
-    seamPreviewLengthBox.setBounds(seamRow.removeFromLeft(82));
+    toolbar.removeFromTop(8);
+    auto fileRow = toolbar.removeFromTop(32);
+    place(fileRow, saveLoopButton, 118);
+    place(fileRow, loadLoopButton, 118);
+    place(fileRow, loadAutosaveButton, 118);
+    place(fileRow, chooseLoopDirectoryButton, 118);
+    loopDirectoryLabel.setBounds(fileRow);
 
-    headerArea.removeFromTop(8);
-    auto loopSetRow = headerArea.removeFromTop(28);
-    saveLoopButton.setBounds(loopSetRow.removeFromLeft(120));
-    loopSetRow.removeFromLeft(8);
-    loadLoopButton.setBounds(loopSetRow.removeFromLeft(120));
-    loopSetRow.removeFromLeft(8);
-    loadAutosaveButton.setBounds(loopSetRow.removeFromLeft(120));
-    headerArea.removeFromTop(6);
-    auto directoryRow = headerArea.removeFromTop(22);
-    chooseLoopDirectoryButton.setBounds(directoryRow.removeFromLeft(120));
-    directoryRow.removeFromLeft(8);
-    loopDirectoryLabel.setBounds(directoryRow);
-
-    area.removeFromTop(8);
+    area.removeFromTop(10);
     lanesViewport.setBounds(area);
 
     if (lanesContainer == nullptr)
         return;
 
-    const int containerHeight = layoutMargin * 2 + currentTrackCount * laneHeight + (currentTrackCount - 1) * laneSpacing;
-    lanesContainer->setSize(juce::jmax(1, lanesViewport.getWidth() - 2),
-                            juce::jmax(containerHeight, lanesViewport.getHeight()));
+    const int height = currentTrackCount * (laneHeight + laneSpacing);
+    const bool scrolls = height > lanesViewport.getHeight();
+    const int width = lanesViewport.getWidth() - (scrolls ? lanesViewport.getScrollBarThickness() + 4 : 0);
+    lanesContainer->setSize(juce::jmax(1, width), juce::jmax(1, height));
 
-    auto lanesArea = lanesContainer->getLocalBounds().reduced(layoutMargin);
     for (int laneIndex = 0; laneIndex < currentTrackCount; ++laneIndex)
-    {
-        laneUi[laneIndex]->setBounds(lanesArea.removeFromTop(laneHeight));
-        if (laneIndex + 1 < maxTracks)
-            lanesArea.removeFromTop(laneSpacing);
-    }
+        laneUi[laneIndex]->setBounds(0, laneIndex * (laneHeight + laneSpacing), lanesContainer->getWidth(), laneHeight);
 }
 
 void LooperTabComponent::timerCallback()

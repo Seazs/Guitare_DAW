@@ -149,6 +149,9 @@
     <ClCompile Include="..\..\Source\Looper\LooperTab.cpp" />
     <ClCompile Include="..\..\Source\Main.cpp" />
     <ClCompile Include="..\..\Source\MainComponent.cpp" />
+    <ClCompile Include="..\..\Source\Effects\EffectBase.cpp" />
+    <ClCompile Include="..\..\Source\Tracks\TrackEngine.cpp" />
+    <ClCompile Include="..\..\Source\Tracks\TracksWorkspace.cpp" />
     <ClCompile Include="..\..\Source\TunerComponent.cpp" />
     <ClCompile Include="..\..\Source\VST\VSTEffect.cpp" />
     <ClCompile Include="..\..\Source\VST\VSTPluginManager.cpp" />
