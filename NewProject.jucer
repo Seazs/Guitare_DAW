@@ -8,9 +8,44 @@
       <FILE id="mCfwo6" name="MainComponent.h" compile="0" resource="0" file="Source/MainComponent.h"/>
       <FILE id="QEtSMX" name="MainComponent.cpp" compile="1" resource="0"
             file="Source/MainComponent.cpp"/>
+      <FILE id="UiSty1" name="UiStyle.h" compile="0" resource="0" file="Source/UiStyle.h"/>
       <FILE id="Tuner1" name="TunerComponent.h" compile="0" resource="0" file="Source/TunerComponent.h"/>
       <FILE id="Tuner2" name="TunerComponent.cpp" compile="1" resource="0"
             file="Source/TunerComponent.cpp"/>
+      <GROUP id="{5B1C7C10-0000-4000-8000-000000000000}" name="Effects">
+        <FILE id="E1fx00" name="CabinetEffect.cpp" compile="1" resource="0" file="Source/Effects/CabinetEffect.cpp"/>
+        <FILE id="E1fx01" name="CabinetEffect.h" compile="0" resource="0" file="Source/Effects/CabinetEffect.h"/>
+        <FILE id="E1fx02" name="DelayEffect.cpp" compile="1" resource="0" file="Source/Effects/DelayEffect.cpp"/>
+        <FILE id="E1fx03" name="DelayEffect.h" compile="0" resource="0" file="Source/Effects/DelayEffect.h"/>
+        <FILE id="E1fx04" name="DistortionEffect.cpp" compile="1" resource="0" file="Source/Effects/DistortionEffect.cpp"/>
+        <FILE id="E1fx05" name="DistortionEffect.h" compile="0" resource="0" file="Source/Effects/DistortionEffect.h"/>
+        <FILE id="E1fx06" name="EffectBase.cpp" compile="1" resource="0" file="Source/Effects/EffectBase.cpp"/>
+        <FILE id="E1fx07" name="EffectBase.h" compile="0" resource="0" file="Source/Effects/EffectBase.h"/>
+        <FILE id="E1fx08" name="NoiseGateEffect.cpp" compile="1" resource="0" file="Source/Effects/NoiseGateEffect.cpp"/>
+        <FILE id="E1fx09" name="NoiseGateEffect.h" compile="0" resource="0" file="Source/Effects/NoiseGateEffect.h"/>
+        <FILE id="E1fx10" name="Overdrive.cpp" compile="1" resource="0" file="Source/Effects/Overdrive.cpp"/>
+        <FILE id="E1fx11" name="Overdrive.h" compile="0" resource="0" file="Source/Effects/Overdrive.h"/>
+        <FILE id="E1fx12" name="PitchEffect.cpp" compile="1" resource="0" file="Source/Effects/PitchEffect.cpp"/>
+        <FILE id="E1fx13" name="PitchEffect.h" compile="0" resource="0" file="Source/Effects/PitchEffect.h"/>
+        <FILE id="E1fx14" name="ReverbEffect.cpp" compile="1" resource="0" file="Source/Effects/ReverbEffect.cpp"/>
+        <FILE id="E1fx15" name="ReverbEffect.h" compile="0" resource="0" file="Source/Effects/ReverbEffect.h"/>
+      </GROUP>
+      <GROUP id="{5B1C7C10-0000-4000-8000-000000000001}" name="Looper">
+        <FILE id="L2fx00" name="LooperTab.cpp" compile="1" resource="0" file="Source/Looper/LooperTab.cpp"/>
+        <FILE id="L2fx01" name="LooperTab.h" compile="0" resource="0" file="Source/Looper/LooperTab.h"/>
+      </GROUP>
+      <GROUP id="{5B1C7C10-0000-4000-8000-000000000002}" name="Tracks">
+        <FILE id="T3fx00" name="TrackEngine.cpp" compile="1" resource="0" file="Source/Tracks/TrackEngine.cpp"/>
+        <FILE id="T3fx01" name="TrackEngine.h" compile="0" resource="0" file="Source/Tracks/TrackEngine.h"/>
+        <FILE id="T3fx02" name="TracksWorkspace.cpp" compile="1" resource="0" file="Source/Tracks/TracksWorkspace.cpp"/>
+        <FILE id="T3fx03" name="TracksWorkspace.h" compile="0" resource="0" file="Source/Tracks/TracksWorkspace.h"/>
+      </GROUP>
+      <GROUP id="{5B1C7C10-0000-4000-8000-000000000003}" name="VST">
+        <FILE id="V4fx00" name="VSTEffect.cpp" compile="1" resource="0" file="Source/VST/VSTEffect.cpp"/>
+        <FILE id="V4fx01" name="VSTEffect.h" compile="0" resource="0" file="Source/VST/VSTEffect.h"/>
+        <FILE id="V4fx02" name="VSTPluginManager.cpp" compile="1" resource="0" file="Source/VST/VSTPluginManager.cpp"/>
+        <FILE id="V4fx03" name="VSTPluginManager.h" compile="0" resource="0" file="Source/VST/VSTPluginManager.h"/>
+      </GROUP>
     </GROUP>
   </MAINGROUP>
   <MODULES>

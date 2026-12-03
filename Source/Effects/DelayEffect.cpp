@@ -1,44 +1,9 @@
 #include "DelayEffect.h"
 
-DelayEffect::DelayEffect()
-{
-    intensitySlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    intensitySlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
-    intensitySlider.setRange(0.0, 1.0, 0.01);
-    intensitySlider.setValue(intensity.load());
-    intensitySlider.onValueChange = [this] {
-        intensity.store(static_cast<float>(intensitySlider.getValue()));
-    };
-
-    timeSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    timeSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
-    timeSlider.setRange(0.1, 2.0, 0.01);
-    timeSlider.setValue(delayTime.load());
-    timeSlider.onValueChange = [this] {
-        delayTime.store(static_cast<float>(timeSlider.getValue()));
-    };
-
-    intensityLabel.setText("Intensity", juce::dontSendNotification);
-    intensityLabel.setJustificationType(juce::Justification::centredLeft);
-    timeLabel.setText("Time (s)", juce::dontSendNotification);
-    timeLabel.setJustificationType(juce::Justification::centredLeft);
-
-    enabledButton.setToggleState(enabled.load(), juce::dontSendNotification);
-    enabledButton.onClick = [this] {
-        enabled.store(enabledButton.getToggleState());
-    };
-
-    addAndMakeVisible(enabledButton);
-    addAndMakeVisible(intensitySlider);
-    addAndMakeVisible(intensityLabel);
-    addAndMakeVisible(timeSlider);
-    addAndMakeVisible(timeLabel);
-}
-
 void DelayEffect::prepareToPlay(double sampleRate, int /*blockSize*/)
 {
     currentSampleRate = sampleRate;
-    const int maxDelaySamples = static_cast<int>(2.0 * currentSampleRate);
+    const int maxDelaySamples = static_cast<int>(2.0 * currentSampleRate) + 2;
 
     delayBuffer.setSize(2, juce::jmax(1, maxDelaySamples));
     delayBuffer.clear();
@@ -50,7 +15,7 @@ void DelayEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int
     if (!isEnabled())
         return;
 
-    const float mix = juce::jlimit(0.0f, 1.0f, intensity.load());
+    const float mix = juce::jlimit(0.0f, 1.0f, intensity.get());
     const int numChannels = juce::jmin(buffer.getNumChannels(), delayBuffer.getNumChannels());
     const int bufferLength = delayBuffer.getNumSamples();
 
@@ -58,7 +23,7 @@ void DelayEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int
         return;
 
     const int delaySamples = juce::jlimit(1, bufferLength - 1,
-        static_cast<int>(delayTime.load() * currentSampleRate));
+        static_cast<int>(delayTime.get() * currentSampleRate));
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -86,27 +51,7 @@ void DelayEffect::releaseResources()
     writePosition = 0;
 }
 
-void DelayEffect::resized()
+void DelayEffect::reset()
 {
-    auto bounds = getLocalBounds();
-    const int rowHeight = 30;
-    const int labelWidth = 120;
-    const int labelGap = 8;
-
-    enabledButton.setBounds(bounds.removeFromTop(rowHeight));
-    bounds.removeFromTop(6);
-
-    {
-        auto row = bounds.removeFromTop(rowHeight);
-        intensityLabel.setBounds(row.removeFromLeft(labelWidth));
-        row.removeFromLeft(labelGap);
-        intensitySlider.setBounds(row);
-    }
-    bounds.removeFromTop(6);
-    {
-        auto row = bounds.removeFromTop(rowHeight);
-        timeLabel.setBounds(row.removeFromLeft(labelWidth));
-        row.removeFromLeft(labelGap);
-        timeSlider.setBounds(row);
-    }
+    delayBuffer.clear();
 }

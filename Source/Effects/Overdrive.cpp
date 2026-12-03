@@ -1,48 +1,5 @@
 #include "Overdrive.h"
 
-OverdriveEffect::OverdriveEffect()
-{
-    enabled.store(false);
-
-    intensitySlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    intensitySlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
-    intensitySlider.setRange(0.0, 1.0, 0.01);
-    intensitySlider.setValue(intensity.load());
-    intensitySlider.onValueChange = [this] {
-        intensity.store(static_cast<float>(intensitySlider.getValue()));
-        };
-
-    intensityLabel.setText("Intensity", juce::dontSendNotification);
-    intensityLabel.setJustificationType(juce::Justification::centredLeft);
-
-    clippingTypeLabel.setText("Clipping Type", juce::dontSendNotification);
-    clippingTypeLabel.setJustificationType(juce::Justification::centredLeft);
-    clippingTypeBox.addItem("Two-Stage Quadratic", 1);
-    clippingTypeBox.addItem("Tanh", 2);
-    clippingTypeBox.addItem("Arctangent", 3);
-    clippingTypeBox.addItem("Cubic", 4);
-    clippingTypeBox.addItem("Hard", 5);
-    clippingTypeBox.addItem("Asymmetric", 6);
-    clippingTypeBox.setSelectedId(1);
-
-    clippingTypeBox.onChange = [this] {
-        clippingType = clippingTypeBox.getSelectedId();
-    };
-
-
-
-    enabledButton.setToggleState(enabled.load(), juce::dontSendNotification);
-    enabledButton.onClick = [this] {
-        enabled.store(enabledButton.getToggleState());
-        };
-
-    addAndMakeVisible(enabledButton);
-    addAndMakeVisible(intensitySlider);
-    addAndMakeVisible(intensityLabel);
-    addAndMakeVisible(clippingTypeBox);
-    addAndMakeVisible(clippingTypeLabel);
-}
-
 void OverdriveEffect::prepareToPlay(double /*sampleRate*/, int /*blockSize*/)
 {
 }
@@ -104,7 +61,8 @@ void OverdriveEffect::process(juce::AudioBuffer<float>& buffer, int startSample,
     if (!isEnabled())
         return;
 
-    const float mix = juce::jlimit(0.0f, 1.0f, intensity.load());
+    const int clippingType = juce::roundToInt(clipping.get()) + 1;
+    const float mix = juce::jlimit(0.0f, 1.0f, intensity.get());
 
     // Drive: amplify signal BEFORE clipping (1x to 50x gain)
     const float drive = 1.0f + (mix * 49.0f);
@@ -123,7 +81,6 @@ void OverdriveEffect::process(juce::AudioBuffer<float>& buffer, int startSample,
             // Apply drive (this pushes the signal into the clipping region!)
             const float driven = dry * drive;
             float clipped = 0.0f;
-            // Apply clipping function - uncomment one to test:
             if (clippingType == 1)
                 clipped = twoStageQuadraticClip(driven);
             else if (clippingType == 2)
@@ -145,25 +102,4 @@ void OverdriveEffect::process(juce::AudioBuffer<float>& buffer, int startSample,
 
 void OverdriveEffect::releaseResources()
 {
-}
-
-void OverdriveEffect::resized()
-{
-    auto bounds = getLocalBounds();
-    const int rowHeight = 30;
-    const int labelWidth = 120;
-    const int labelGap = 8;
-
-    enabledButton.setBounds(bounds.removeFromTop(rowHeight));
-    bounds.removeFromTop(6);
-
-    auto row = bounds.removeFromTop(rowHeight);
-    intensityLabel.setBounds(row.removeFromLeft(labelWidth));
-    row.removeFromLeft(labelGap);
-    intensitySlider.setBounds(row);
-
-	row = bounds.removeFromTop(rowHeight);
-    clippingTypeLabel.setBounds(row.removeFromLeft(labelWidth));
-    row.removeFromLeft(labelGap);
-	clippingTypeBox.setBounds(row);
 }

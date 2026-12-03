@@ -1,58 +1,80 @@
 #include "CabinetEffect.h"
 
-CabinetEffect::CabinetEffect()
+namespace
 {
-    enabled.store(false);
+    class CabinetFileEditor : public juce::Component
+    {
+    public:
+        explicit CabinetFileEditor(CabinetEffect& e) : effect(e)
+        {
+            loadButton.onClick = [this]
+            {
+                chooser = std::make_unique<juce::FileChooser>(
+                    "Select an Impulse Response file...", effect.getIRFile(), "*.wav;*.aiff;*.flac");
+                chooser->launchAsync(juce::FileBrowserComponent::openMode
+                                         | juce::FileBrowserComponent::canSelectFiles,
+                    [this](const juce::FileChooser& fc)
+                    {
+                        if (fc.getResult().existsAsFile())
+                        {
+                            effect.loadIRFromFile(fc.getResult());
+                            refresh();
+                        }
+                    });
+            };
+            addAndMakeVisible(loadButton);
+            addAndMakeVisible(fileLabel);
+            refresh();
+            setSize(220, 64);
+        }
 
-    mixSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    mixSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
-    mixSlider.setRange(0.0, 1.0, 0.01);
-    mixSlider.setValue(mix.load());
-    mixSlider.onValueChange = [this] {
-        mix.store(static_cast<float>(mixSlider.getValue()));
+        void resized() override
+        {
+            auto area = getLocalBounds();
+            loadButton.setBounds(area.removeFromTop(30).removeFromLeft(110));
+            fileLabel.setBounds(area.removeFromTop(28));
+        }
+
+    private:
+        void refresh()
+        {
+            const auto file = effect.getIRFile();
+            juce::String text = file == juce::File() ? juce::String("No IR loaded") : file.getFileName();
+            if (file != juce::File() && !effect.isIRLoaded())
+                text << " (missing)";
+            fileLabel.setText(text, juce::dontSendNotification);
+        }
+
+        CabinetEffect& effect;
+        juce::TextButton loadButton { "Load IR..." };
+        juce::Label fileLabel;
+        std::unique_ptr<juce::FileChooser> chooser;
     };
-
-    mixLabel.setText("Mix", juce::dontSendNotification);
-    mixLabel.setJustificationType(juce::Justification::centredLeft);
-
-    fileNameLabel.setText("No IR loaded", juce::dontSendNotification);
-    fileNameLabel.setJustificationType(juce::Justification::centredLeft);
-    fileNameLabel.setColour(juce::Label::textColourId, juce::Colours::grey);
-
-    enabledButton.setToggleState(enabled.load(), juce::dontSendNotification);
-    enabledButton.onClick = [this] {
-        enabled.store(enabledButton.getToggleState());
-    };
-
-    loadButton.onClick = [this] {
-        loadIRFile();
-    };
-
-    addAndMakeVisible(enabledButton);
-    addAndMakeVisible(mixSlider);
-    addAndMakeVisible(mixLabel);
-    addAndMakeVisible(loadButton);
-    addAndMakeVisible(fileNameLabel);
 }
 
-void CabinetEffect::loadIRFile()
+std::unique_ptr<juce::Component> CabinetEffect::createExtraEditor()
 {
-    fileChooser = std::make_unique<juce::FileChooser>(
-        "Select an Impulse Response file...",
-        juce::File{},
-        "*.wav;*.aiff;*.flac");
+    return std::make_unique<CabinetFileEditor>(*this);
+}
 
-    auto chooserFlags = juce::FileBrowserComponent::openMode
-                      | juce::FileBrowserComponent::canSelectFiles;
+std::unique_ptr<juce::XmlElement> CabinetEffect::createStateXml() const
+{
+    auto xml = EffectBase::createStateXml();
+    xml->setAttribute("irFile", irFile.getFullPathName());
+    return xml;
+}
 
-    fileChooser->launchAsync(chooserFlags, [this](const juce::FileChooser& fc)
+void CabinetEffect::restoreStateFromXml(const juce::XmlElement& xml)
+{
+    EffectBase::restoreStateFromXml(xml);
+
+    const auto path = xml.getStringAttribute("irFile");
+    if (juce::File::isAbsolutePath(path))
     {
-        auto file = fc.getResult();
-        if (file.existsAsFile())
-        {
-            loadIRFromFile(file);
-        }
-    });
+        irFile = juce::File(path);      // kept even if missing, so it is not lost on save
+        if (irFile.existsAsFile())
+            loadIRFromFile(irFile);
+    }
 }
 
 void CabinetEffect::loadIRFromFile(const juce::File& file)
@@ -63,9 +85,8 @@ void CabinetEffect::loadIRFromFile(const juce::File& file)
         juce::dsp::Convolution::Trim::yes,
         0);  // 0 = use full IR length
 
-    irLoaded = true;
-    fileNameLabel.setText(file.getFileName(), juce::dontSendNotification);
-    fileNameLabel.setColour(juce::Label::textColourId, juce::Colours::white);
+    irFile = file;
+    irLoaded.store(true);
 }
 
 void CabinetEffect::prepareToPlay(double sampleRate, int blockSize)
@@ -74,75 +95,43 @@ void CabinetEffect::prepareToPlay(double sampleRate, int blockSize)
     currentSpec.maximumBlockSize = static_cast<juce::uint32>(blockSize);
     currentSpec.numChannels = 2;
 
+    dryBuffer.setSize(2, blockSize);
     convolution.prepare(currentSpec);
 }
 
 void CabinetEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
 {
-    if (!isEnabled() || !irLoaded)
+    if (!isEnabled() || !irLoaded.load() || numSamples > dryBuffer.getNumSamples())
         return;
 
-    const float wetMix = juce::jlimit(0.0f, 1.0f, mix.load());
+    const int channels = juce::jmin(buffer.getNumChannels(), dryBuffer.getNumChannels());
+    const float wetMix = juce::jlimit(0.0f, 1.0f, mix.get());
     const float dryMix = 1.0f - wetMix;
 
-    // Create a copy for dry signal
-    juce::AudioBuffer<float> dryBuffer;
-    if (dryMix > 0.0f)
-    {
-        dryBuffer.setSize(buffer.getNumChannels(), numSamples, false, false, true);
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-            dryBuffer.copyFrom(ch, 0, buffer, ch, startSample, numSamples);
-    }
+    for (int ch = 0; ch < channels; ++ch)
+        dryBuffer.copyFrom(ch, 0, buffer, ch, startSample, numSamples);
 
-    // Process wet signal through convolution
     juce::dsp::AudioBlock<float> block(buffer.getArrayOfWritePointers(),
-                                        static_cast<size_t>(buffer.getNumChannels()),
-                                        static_cast<size_t>(startSample),
-                                        static_cast<size_t>(numSamples));
+                                       static_cast<size_t>(channels),
+                                       static_cast<size_t>(startSample),
+                                       static_cast<size_t>(numSamples));
 
     juce::dsp::ProcessContextReplacing<float> context(block);
     convolution.process(context);
 
-    // Mix dry and wet
-    if (dryMix > 0.0f)
+    for (int ch = 0; ch < channels; ++ch)
     {
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-        {
-            auto* wet = buffer.getWritePointer(ch, startSample);
-            const auto* dry = dryBuffer.getReadPointer(ch);
-
-            for (int i = 0; i < numSamples; ++i)
-                wet[i] = dry[i] * dryMix + wet[i] * wetMix;
-        }
+        buffer.applyGain(ch, startSample, numSamples, wetMix);
+        buffer.addFrom(ch, startSample, dryBuffer, ch, 0, numSamples, dryMix);
     }
+}
+
+void CabinetEffect::reset()
+{
+    convolution.reset();
 }
 
 void CabinetEffect::releaseResources()
 {
     convolution.reset();
-}
-
-void CabinetEffect::resized()
-{
-    auto bounds = getLocalBounds();
-    const int rowHeight = 30;
-    const int labelWidth = 120;
-    const int labelGap = 8;
-
-    enabledButton.setBounds(bounds.removeFromTop(rowHeight));
-    bounds.removeFromTop(6);
-
-    {
-        auto row = bounds.removeFromTop(rowHeight);
-        loadButton.setBounds(row.removeFromLeft(100));
-        row.removeFromLeft(labelGap);
-        fileNameLabel.setBounds(row);
-    }
-    bounds.removeFromTop(6);
-    {
-        auto row = bounds.removeFromTop(rowHeight);
-        mixLabel.setBounds(row.removeFromLeft(labelWidth));
-        row.removeFromLeft(labelGap);
-        mixSlider.setBounds(row);
-    }
 }

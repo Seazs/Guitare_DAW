@@ -10,51 +10,38 @@ public:
     VSTEffect(VSTPluginManager& manager, const juce::PluginDescription& description);
     ~VSTEffect() override;
 
-    juce::String getName() const override;
+    juce::String getTypeId() const override { return "vst"; }
+    juce::String getName() const override { return pluginDescription.name; }
     void prepareToPlay(double sampleRate, int blockSize) override;
     void process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override;
     void releaseResources() override;
 
-    void paint(juce::Graphics& g) override;
-    void resized() override;
+    std::unique_ptr<juce::XmlElement> createStateXml() const override;
+    void restoreStateFromXml(const juce::XmlElement& xml) override;
+    static bool readDescription(const juce::XmlElement& xml, juce::PluginDescription& description);
 
-    bool loadPlugin(double sampleRate, int blockSize);
-    void unloadPlugin();
     bool isLoaded() const { return pluginInstance != nullptr; }
+    bool isInstrument() const { return pluginDescription.isInstrument; }
+    juce::String getLoadError() const { return loadError; }
 
-    void showPluginEditor();
+    void showPluginEditor(const juce::String& title);
     void closePluginEditor();
 
-    std::unique_ptr<juce::XmlElement> createStateXml() const;
-    bool restoreStateFromXml(const juce::XmlElement& stateXml);
-
-    const juce::PluginDescription& getPluginDescription() const { return pluginDescription; }
-
 private:
+    bool loadPlugin(double sampleRate, int blockSize);
+    void configureBuses();
+    void applyPendingState();
+
     VSTPluginManager& pluginManager;
     juce::PluginDescription pluginDescription;
     std::unique_ptr<juce::AudioPluginInstance> pluginInstance;
     std::unique_ptr<juce::DocumentWindow> editorWindow;
+    juce::String loadError;
 
-    juce::ToggleButton enableButton{ "Enable" };
-    juce::TextButton editorButton{ "Editor" };
-    juce::TextButton removeButton{ "Remove" };
+    juce::AudioBuffer<float> pluginBuffer;
+    juce::MidiBuffer midiBuffer;
 
-    juce::Label nameLabel;
-
-    double currentSampleRate = 44100.0;
-    int currentBlockSize = 128;
-
-    juce::MemoryBlock pendingStateData;
-    bool hasPendingStateData = false;
-    bool pendingEnabledState = false;
-
-    std::function<void(VSTEffect*)> onRemoveCallback;
-
-    void applyPendingState();
-
-public:
-    void setOnRemoveCallback(std::function<void(VSTEffect*)> callback) { onRemoveCallback = std::move(callback); }
+    juce::MemoryBlock pendingState;     // read from disk, not given to the plugin yet
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VSTEffect)
 };

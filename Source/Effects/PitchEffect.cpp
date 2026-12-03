@@ -10,58 +10,6 @@ namespace
     constexpr int kCorr[4]   = {  256,  512,  768, 1024 };
 }
 
-PitchEffect::PitchEffect()
-{
-    enabled.store(false);
-
-    semitoneSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    semitoneSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
-    semitoneSlider.setRange(-12.0, 12.0, 1.0);
-    semitoneSlider.setValue(semitones.load());
-    semitoneSlider.onValueChange = [this] {
-        semitones.store(static_cast<float>(semitoneSlider.getValue()));
-    };
-
-    semitoneLabel.setText("Transpose", juce::dontSendNotification);
-    semitoneLabel.setJustificationType(juce::Justification::centredLeft);
-
-    mixSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    mixSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
-    mixSlider.setRange(0.0, 1.0, 0.01);
-    mixSlider.setValue(mix.load());
-    mixSlider.onValueChange = [this] {
-        mix.store(static_cast<float>(mixSlider.getValue()));
-    };
-
-    mixLabel.setText("Mix", juce::dontSendNotification);
-    mixLabel.setJustificationType(juce::Justification::centredLeft);
-
-    latencyLabel.setText("Latency", juce::dontSendNotification);
-    latencyLabel.setJustificationType(juce::Justification::centredLeft);
-    latencyBox.addItem("Lowest (~8 ms, rough)", 1);
-    latencyBox.addItem("Low (~15 ms)", 2);
-    latencyBox.addItem("Medium (~30 ms)", 3);
-    latencyBox.addItem("High (~60 ms, best quality)", 4);
-    latencyBox.setSelectedId(2, juce::dontSendNotification);
-    latencyBox.onChange = [this] {
-        // Only publish the choice; the audio thread applies it. No realloc here.
-        latencyPreset.store(latencyBox.getSelectedId() - 1);
-    };
-
-    enabledButton.setToggleState(false, juce::dontSendNotification);
-    enabledButton.onClick = [this] {
-        enabled.store(enabledButton.getToggleState());
-    };
-
-    addAndMakeVisible(enabledButton);
-    addAndMakeVisible(semitoneSlider);
-    addAndMakeVisible(semitoneLabel);
-    addAndMakeVisible(mixSlider);
-    addAndMakeVisible(mixLabel);
-    addAndMakeVisible(latencyBox);
-    addAndMakeVisible(latencyLabel);
-}
-
 void PitchEffect::prepareToPlay(double sampleRateToUse, int /*blockSize*/)
 {
     sampleRate = sampleRateToUse;
@@ -172,11 +120,11 @@ void PitchEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int
 
     const int numChannels = juce::jmin(buffer.getNumChannels(), ringBuffer.getNumChannels());
 
-    const int preset = latencyPreset.load();
+    const int preset = juce::roundToInt(latency.get());
     if (preset != activePreset)
         applyPreset(preset);
 
-    const double st = std::round(static_cast<double>(semitones.load()));
+    const double st = std::round(static_cast<double>(semitones.get()));
     const bool active = isEnabled() && std::abs(st) >= 0.5;
 
     float* ringPtr[2] = { nullptr, nullptr };
@@ -201,7 +149,7 @@ void PitchEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int
 
     const double ratio = std::pow(2.0, st / 12.0);
     const double phaseInc = (1.0 - ratio) / static_cast<double>(grainSize);
-    const float wetMix = juce::jlimit(0.0f, 1.0f, mix.load());
+    const float wetMix = juce::jlimit(0.0f, 1.0f, mix.get());
     const float dryMix = 1.0f - wetMix;
     constexpr double twoPi = 6.283185307179586;
 
@@ -245,36 +193,4 @@ void PitchEffect::releaseResources()
     writePos = 0;
     phase = { 0.0, 0.5 };
     tapOffset = { 0, 0 };
-}
-
-void PitchEffect::resized()
-{
-    auto bounds = getLocalBounds();
-    const int rowHeight = 30;
-    const int labelWidth = 120;
-    const int labelGap = 8;
-
-    enabledButton.setBounds(bounds.removeFromTop(rowHeight));
-    bounds.removeFromTop(6);
-
-    {
-        auto row = bounds.removeFromTop(rowHeight);
-        semitoneLabel.setBounds(row.removeFromLeft(labelWidth));
-        row.removeFromLeft(labelGap);
-        semitoneSlider.setBounds(row);
-    }
-    bounds.removeFromTop(6);
-    {
-        auto row = bounds.removeFromTop(rowHeight);
-        mixLabel.setBounds(row.removeFromLeft(labelWidth));
-        row.removeFromLeft(labelGap);
-        mixSlider.setBounds(row);
-    }
-    bounds.removeFromTop(6);
-    {
-        auto row = bounds.removeFromTop(rowHeight);
-        latencyLabel.setBounds(row.removeFromLeft(labelWidth));
-        row.removeFromLeft(labelGap);
-        latencyBox.setBounds(row);
-    }
 }

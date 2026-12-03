@@ -2,7 +2,6 @@
 
 #include <JuceHeader.h>
 #include <memory>
-#include <functional>
 
 class VSTPluginManager
 {
@@ -24,12 +23,15 @@ public:
 
     juce::AudioPluginFormatManager& getFormatManager() { return formatManager; }
 
-    void addScanCompleteCallback(std::function<void()> callback);
+    void loadOrScan(const juce::File& cacheFile);
+    void rescan();
 
 private:
+    void removeDuplicates();
+
     juce::AudioPluginFormatManager formatManager;
     juce::KnownPluginList knownPlugins;
-    std::vector<std::function<void()>> scanCompleteCallbacks;
+    juce::File cacheFile;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VSTPluginManager)
 };

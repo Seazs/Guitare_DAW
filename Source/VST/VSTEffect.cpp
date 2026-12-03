@@ -22,72 +22,117 @@ VSTEffect::VSTEffect(VSTPluginManager& manager, const juce::PluginDescription& d
     : pluginManager(manager)
     , pluginDescription(description)
 {
-    nameLabel.setText(description.name, juce::dontSendNotification);
-    nameLabel.setJustificationType(juce::Justification::centredLeft);
-    addAndMakeVisible(nameLabel);
-
-    enableButton.setToggleState(false, juce::dontSendNotification);
-    enableButton.onClick = [this]() { setEnabled(enableButton.getToggleState()); };
-    addAndMakeVisible(enableButton);
-
-    editorButton.onClick = [this]() { showPluginEditor(); };
-    addAndMakeVisible(editorButton);
-
-    removeButton.onClick = [this]()
-    {
-        if (onRemoveCallback)
-            onRemoveCallback(this);
-    };
-    addAndMakeVisible(removeButton);
 }
 
 VSTEffect::~VSTEffect()
 {
     closePluginEditor();
-    unloadPlugin();
 }
 
-juce::String VSTEffect::getName() const
+bool VSTEffect::loadPlugin(double sampleRate, int blockSize)
 {
-    return pluginDescription.name;
+    loadError.clear();
+    pluginInstance = pluginManager.createPluginInstance(
+        pluginDescription, sampleRate, blockSize, loadError);
+
+    if (pluginInstance == nullptr)
+    {
+        juce::Logger::writeToLog("Failed to load VST plugin: " + pluginDescription.name + " - " + loadError);
+        return false;
+    }
+
+    configureBuses();
+    return true;
+}
+
+// Prefer a stereo chain, but accept whatever the plugin insists on.
+void VSTEffect::configureBuses()
+{
+    pluginInstance->disableNonMainBuses();
+
+    const auto tryLayout = [this](const juce::AudioChannelSet& in, const juce::AudioChannelSet& out)
+    {
+        auto layout = pluginInstance->getBusesLayout();
+        if (layout.inputBuses.size() > 0 && !isInstrument())
+            layout.inputBuses.getReference(0) = in;
+        if (layout.outputBuses.size() > 0)
+            layout.outputBuses.getReference(0) = out;
+        return pluginInstance->setBusesLayout(layout);
+    };
+
+    const auto mono = juce::AudioChannelSet::mono();
+    const auto stereo = juce::AudioChannelSet::stereo();
+
+    if (!tryLayout(stereo, stereo) && !tryLayout(mono, stereo))
+        tryLayout(mono, mono);
 }
 
 void VSTEffect::prepareToPlay(double sampleRate, int blockSize)
 {
-    currentSampleRate = sampleRate;
-    currentBlockSize = blockSize;
+    if (pluginInstance == nullptr && !loadPlugin(sampleRate, blockSize))
+        return;
 
-    if (!isLoaded())
-        loadPlugin(sampleRate, blockSize);
+    pluginInstance->releaseResources();
+    pluginInstance->setRateAndBufferSizeDetails(sampleRate, blockSize);
+    pluginInstance->prepareToPlay(sampleRate, blockSize);
 
-    if (pluginInstance != nullptr)
-    {
-        pluginInstance->setPlayConfigDetails(2, 2, sampleRate, blockSize);
-        pluginInstance->prepareToPlay(sampleRate, blockSize);
-        applyPendingState();
-    }
+    const int channels = juce::jmax(2,
+                                    pluginInstance->getTotalNumInputChannels(),
+                                    pluginInstance->getTotalNumOutputChannels());
+    pluginBuffer.setSize(channels, blockSize);
+    midiBuffer.ensureSize(512);
+
+    applyPendingState();
 }
 
 void VSTEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
 {
-    if (!isEnabled() || pluginInstance == nullptr)
+    if (!isEnabled() || pluginInstance == nullptr
+        || numSamples > pluginBuffer.getNumSamples() || buffer.getNumChannels() < 2)
         return;
 
-    if (startSample == 0 && numSamples == buffer.getNumSamples())
-    {
-        juce::MidiBuffer midiBuffer;
-        pluginInstance->processBlock(buffer, midiBuffer);
-    }
-    else
-    {
-        juce::AudioBuffer<float> subBuffer(
-            buffer.getArrayOfWritePointers(),
-            buffer.getNumChannels(),
-            startSample,
-            numSamples);
+    const int numInputs = juce::jmin(pluginInstance->getTotalNumInputChannels(), pluginBuffer.getNumChannels());
+    const int numOutputs = juce::jmin(pluginInstance->getTotalNumOutputChannels(), pluginBuffer.getNumChannels());
+    const bool generatesSound = isInstrument() || numInputs == 0;
 
-        juce::MidiBuffer midiBuffer;
-        pluginInstance->processBlock(subBuffer, midiBuffer);
+    juce::AudioBuffer<float> block(pluginBuffer.getArrayOfWritePointers(),
+                                   pluginBuffer.getNumChannels(), numSamples);
+    block.clear();
+
+    if (!generatesSound)
+    {
+        if (numInputs == 1)
+        {
+            block.addFrom(0, 0, buffer, 0, startSample, numSamples, 0.5f);
+            block.addFrom(0, 0, buffer, 1, startSample, numSamples, 0.5f);
+        }
+        else
+        {
+            block.copyFrom(0, 0, buffer, 0, startSample, numSamples);
+            block.copyFrom(1, 0, buffer, 1, startSample, numSamples);
+        }
+    }
+
+    midiBuffer.clear();
+
+    {
+        const juce::ScopedLock lock(pluginInstance->getCallbackLock());
+        if (pluginInstance->isSuspended())
+            return;
+        pluginInstance->processBlock(block, midiBuffer);
+    }
+
+    if (numOutputs == 0)
+        return;
+
+    // A generator adds its sound to the track. An effect replaces it.
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        const int source = juce::jmin(channel, numOutputs - 1);
+        if (generatesSound)
+            buffer.addFrom(channel, startSample, block, source, 0, numSamples);
+        else
+            buffer.copyFrom(channel, startSample, block, source, 0, numSamples);
     }
 }
 
@@ -97,104 +142,23 @@ void VSTEffect::releaseResources()
         pluginInstance->releaseResources();
 }
 
-bool VSTEffect::loadPlugin(double sampleRate, int blockSize)
-{
-    juce::String errorMessage;
-    pluginInstance = pluginManager.createPluginInstance(
-        pluginDescription,
-        sampleRate,
-        blockSize,
-        errorMessage);
-
-    if (pluginInstance == nullptr)
-    {
-        juce::Logger::writeToLog("Failed to load VST plugin: " + pluginDescription.name + " - " + errorMessage);
-        return false;
-    }
-
-    juce::Logger::writeToLog("Loaded VST plugin: " + pluginDescription.name);
-    return true;
-}
-
-void VSTEffect::unloadPlugin()
-{
-    closePluginEditor();
-    pluginInstance.reset();
-}
-
-void VSTEffect::showPluginEditor()
+void VSTEffect::showPluginEditor(const juce::String& title)
 {
     if (pluginInstance == nullptr)
         return;
 
-    if (editorWindow != nullptr)
+    if (editorWindow == nullptr)
     {
-        editorWindow->toFront(true);
-        return;
+        auto* editor = pluginInstance->createEditorIfNeeded();
+        if (editor == nullptr)
+            editor = new juce::GenericAudioProcessorEditor(*pluginInstance);
+
+        editorWindow = std::make_unique<PluginEditorWindow>(title, editor);
     }
 
-    if (auto* editor = pluginInstance->createEditor())
-    {
-        editorWindow = std::make_unique<PluginEditorWindow>(
-            pluginDescription.name,
-            editor);
-    }
-}
-
-std::unique_ptr<juce::XmlElement> VSTEffect::createStateXml() const
-{
-    auto stateXml = std::make_unique<juce::XmlElement>("VST_EFFECT");
-    stateXml->setAttribute("enabled", isEnabled());
-
-    if (auto descriptionXml = pluginDescription.createXml())
-    {
-        auto descriptionWrapper = std::make_unique<juce::XmlElement>("PLUGIN_DESCRIPTION");
-        descriptionWrapper->addChildElement(descriptionXml.release());
-        stateXml->addChildElement(descriptionWrapper.release());
-    }
-
-    if (pluginInstance != nullptr)
-    {
-        juce::MemoryBlock pluginState;
-        pluginInstance->getStateInformation(pluginState);
-
-        if (pluginState.getSize() > 0)
-        {
-            juce::MemoryOutputStream encodedState;
-            juce::Base64::convertToBase64(encodedState, pluginState.getData(), pluginState.getSize());
-            stateXml->setAttribute("pluginState", encodedState.toString());
-        }
-    }
-
-    return stateXml;
-}
-
-bool VSTEffect::restoreStateFromXml(const juce::XmlElement& stateXml)
-{
-    pendingEnabledState = stateXml.getBoolAttribute("enabled", false);
-    hasPendingStateData = false;
-    pendingStateData.reset();
-
-    const auto stateBase64 = stateXml.getStringAttribute("pluginState");
-    if (stateBase64.isNotEmpty())
-    {
-        pendingStateData.fromBase64Encoding(stateBase64);
-        hasPendingStateData = pendingStateData.getSize() > 0;
-    }
-
-    applyPendingState();
-    return true;
-}
-
-void VSTEffect::applyPendingState()
-{
-    setEnabled(pendingEnabledState);
-    enableButton.setToggleState(pendingEnabledState, juce::dontSendNotification);
-
-    if (pluginInstance == nullptr || !hasPendingStateData || pendingStateData.getSize() == 0)
-        return;
-
-    pluginInstance->setStateInformation(pendingStateData.getData(), static_cast<int>(pendingStateData.getSize()));
+    editorWindow->setName(title);
+    editorWindow->setVisible(true);
+    editorWindow->toFront(true);
 }
 
 void VSTEffect::closePluginEditor()
@@ -202,32 +166,52 @@ void VSTEffect::closePluginEditor()
     editorWindow.reset();
 }
 
-void VSTEffect::paint(juce::Graphics& g)
+std::unique_ptr<juce::XmlElement> VSTEffect::createStateXml() const
 {
-    auto bounds = getLocalBounds().toFloat();
+    auto xml = EffectBase::createStateXml();
 
-    juce::ColourGradient gradient(
-        juce::Colour(0xff252d38), bounds.getX(), bounds.getY(),
-        juce::Colour(0xff1b222c), bounds.getRight(), bounds.getBottom(), false);
-    g.setGradientFill(gradient);
-    g.fillRoundedRectangle(bounds, 10.0f);
+    if (auto descriptionXml = pluginDescription.createXml())
+        xml->createNewChildElement("PLUGIN_DESCRIPTION")->addChildElement(descriptionXml.release());
 
-    g.setColour(juce::Colour(0xff3c4858));
-    g.drawRoundedRectangle(bounds.reduced(0.5f), 10.0f, 1.0f);
+    juce::MemoryBlock state;
+    if (pluginInstance != nullptr && pendingState.isEmpty())
+        pluginInstance->getStateInformation(state);
+    else
+        state = pendingState;           // plugin missing: keep its settings for later
+
+    if (!state.isEmpty())
+        xml->setAttribute("pluginState", juce::Base64::toBase64(state.getData(), state.getSize()));
+
+    return xml;
 }
 
-void VSTEffect::resized()
+bool VSTEffect::readDescription(const juce::XmlElement& xml, juce::PluginDescription& description)
 {
-    auto bounds = getLocalBounds().reduced(8);
+    if (auto* wrapper = xml.getChildByName("PLUGIN_DESCRIPTION"))
+        if (auto* descriptionXml = wrapper->getFirstChildElement())
+            return description.loadFromXml(*descriptionXml);
 
-    enableButton.setBounds(bounds.removeFromLeft(70));
-    bounds.removeFromLeft(8);
+    return false;
+}
 
-    removeButton.setBounds(bounds.removeFromRight(70));
-    bounds.removeFromRight(8);
+void VSTEffect::restoreStateFromXml(const juce::XmlElement& xml)
+{
+    EffectBase::restoreStateFromXml(xml);
 
-    editorButton.setBounds(bounds.removeFromRight(70));
-    bounds.removeFromRight(8);
+    pendingState.reset();
+    juce::MemoryOutputStream decoded;
+    if (juce::Base64::convertFromBase64(decoded, xml.getStringAttribute("pluginState")))
+        pendingState = decoded.getMemoryBlock();
 
-    nameLabel.setBounds(bounds);
+    applyPendingState();
+}
+
+// Applied once only: a device restart must not bring back old settings.
+void VSTEffect::applyPendingState()
+{
+    if (pluginInstance == nullptr || pendingState.isEmpty())
+        return;
+
+    pluginInstance->setStateInformation(pendingState.getData(), static_cast<int>(pendingState.getSize()));
+    pendingState.reset();
 }

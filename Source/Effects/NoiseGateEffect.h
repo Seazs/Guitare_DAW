@@ -5,23 +5,23 @@
 class NoiseGateEffect : public EffectBase
 {
 public:
-    NoiseGateEffect();
-
+    juce::String getTypeId() const override { return "gate"; }
     juce::String getName() const override { return "Noise Gate"; }
     void prepareToPlay(double sampleRate, int blockSize) override;
     void process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override;
     void releaseResources() override;
-    void resized() override;
+    void reset() override;
 
 private:
-    juce::ToggleButton enabledButton{ "Noise Gate On" };
-    juce::Slider thresholdSlider;
-    juce::Label thresholdLabel;
-    juce::Slider releaseSlider;
-    juce::Label releaseLabel;
+    EffectParameter& threshold = addParameter("threshold", "Threshold", -90.0f, 0.0f, 0.5f, -55.0f, " dB");
+    EffectParameter& release = addParameter("release", "Release", 5.0f, 1000.0f, 1.0f, 100.0f, " ms");
 
-    std::atomic<float> threshold{ 0.6f };
-    std::atomic<float> release{ 0.1f };
+    double currentSampleRate = 44100.0;
+    float envelope = 0.0f;
+    float gain = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NoiseGateEffect)
+
+public:
+    NoiseGateEffect() = default;
 };

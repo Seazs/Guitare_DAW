@@ -1,34 +1,16 @@
 #include "NoiseGateEffect.h"
+#include <cmath>
 
-NoiseGateEffect::NoiseGateEffect()
+void NoiseGateEffect::prepareToPlay(double sampleRate, int /*blockSize*/)
 {
-    enabled.store(false);
-
-    thresholdSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    thresholdSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
-    releaseSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    releaseSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 60, 20);
-
-    thresholdLabel.setText("Threshold", juce::dontSendNotification);
-    thresholdLabel.setJustificationType(juce::Justification::centredLeft);
-
-    releaseLabel.setText("Release", juce::dontSendNotification);
-    releaseLabel.setJustificationType(juce::Justification::centredLeft);
-
-    enabledButton.setToggleState(enabled.load(), juce::dontSendNotification);
-    enabledButton.onClick = [this] {
-        enabled.store(enabledButton.getToggleState());
-    };
-
-    addAndMakeVisible(enabledButton);
-    addAndMakeVisible(thresholdSlider);
-    addAndMakeVisible(thresholdLabel);
-    addAndMakeVisible(releaseSlider);
-    addAndMakeVisible(releaseLabel);
+    currentSampleRate = sampleRate;
+    reset();
 }
 
-void NoiseGateEffect::prepareToPlay(double /*sampleRate*/, int /*blockSize*/)
+void NoiseGateEffect::reset()
 {
+    envelope = 0.0f;
+    gain = 0.0f;
 }
 
 void NoiseGateEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
@@ -36,51 +18,31 @@ void NoiseGateEffect::process(juce::AudioBuffer<float>& buffer, int startSample,
     if (!isEnabled())
         return;
 
-    const float thresholdValue = threshold.load();
-    const float releaseValue = release.load();
-    const float releaseFactor = std::exp(-1.0f / (releaseValue * 44100.0f)); // Assuming 44.1kHz sample rate
-
-    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+    const float openLevel = juce::Decibels::decibelsToGain(threshold.get(), -100.0f);
+    const auto coefficient = [this](float milliseconds)
     {
-        auto* samples = buffer.getWritePointer(channel, startSample);
-        float gain = 1.0f;
+        return (float) std::exp(-1.0 / (milliseconds * 0.001 * currentSampleRate));
+    };
+    const float envelopeFall = coefficient(20.0f);
+    const float openCoefficient = coefficient(1.0f);
+    const float closeCoefficient = coefficient(release.get());
 
-        for (int i = 0; i < numSamples; ++i)
-        {
-            const float input = samples[i];
-            if (std::abs(input) < thresholdValue)
-                gain *= releaseFactor;
-            else
-                gain = 1.0f;
+    for (int i = 0; i < numSamples; ++i)
+    {
+        float level = 0.0f;
+        for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+            level = juce::jmax(level, std::abs(buffer.getSample(channel, startSample + i)));
 
-            samples[i] = input * gain;
-        }
+        envelope = juce::jmax(level, envelope * envelopeFall);
+
+        const float target = envelope >= openLevel ? 1.0f : 0.0f;
+        gain = target + (gain - target) * (target > gain ? openCoefficient : closeCoefficient);
+
+        for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+            buffer.getWritePointer(channel, startSample)[i] *= gain;
     }
 }
 
 void NoiseGateEffect::releaseResources()
 {
-}
-
-void NoiseGateEffect::resized()
-{
-    auto bounds = getLocalBounds();
-    const int rowHeight = 30;
-    const int labelWidth = 120;
-    const int labelGap = 8;
-
-    enabledButton.setBounds(bounds.removeFromTop(rowHeight));
-    bounds.removeFromTop(6);
-
-    auto row = bounds.removeFromTop(rowHeight);
-    thresholdLabel.setBounds(row.removeFromLeft(labelWidth));
-    row.removeFromLeft(labelGap);
-    thresholdSlider.setBounds(row);
-    bounds.removeFromTop(6);
-    row = bounds.removeFromTop(rowHeight);
-    releaseLabel.setBounds(row.removeFromLeft(labelWidth));
-    row.removeFromLeft(labelGap);
-    releaseSlider.setBounds(row);
-    bounds.removeFromTop(6);
-    
 }
