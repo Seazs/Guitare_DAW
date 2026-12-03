@@ -21,6 +21,7 @@ public:
     // Rebuilds the rows after the current event, so a row may safely call it.
     void refresh() { triggerAsyncUpdate(); }
     void setInputNames(const juce::StringArray& names);
+    void setMidiDevices(const juce::Array<juce::MidiDeviceInfo>& devices) { midiDevices = devices; }
     const juce::StringArray& getInputNames() const { return inputNames; }
 
 private:
@@ -39,6 +40,10 @@ private:
     void selectEffect(const TrackPtr& track, const EffectPtr& effect, bool openEditor);
     void showPicker(const TrackPtr& track, juce::Component& anchor);
     void showTrackMenu(const TrackPtr& track, juce::Component& anchor);
+    void showMidiMenu(const TrackPtr& track, juce::Component& anchor);
+    void showLearnMenu(juce::Component& anchor);
+    void learn(const TrackPtr& track, const EffectPtr& effect, const juce::String& key);
+    static juce::String bindingText(const MidiBindings& bindings, const juce::String& key);
     void showAddTrackMenu();
     void askPresetName(const TrackPtr& track);
     void writePreset(const TrackPtr& track, const juce::File& file);
@@ -50,6 +55,8 @@ private:
     VSTPluginManager& pluginManager;
     juce::File presetFolder;
     juce::StringArray inputNames;
+    juce::Array<juce::MidiDeviceInfo> midiDevices;
+    juce::uint32 learnStarted = 0;
 
     TrackPtr selectedTrack;
     EffectPtr selectedEffect;

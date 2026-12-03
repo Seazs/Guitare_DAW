@@ -33,6 +33,7 @@ private:
     void selectWorkspace(int tabIndex);
     void timerCallback() override;
     void tryRestoreAudioDevice();
+    void updateMidiDevices();
 
     juce::File getDataDirectory() const;
     juce::File getPersistedStateFile() const;
@@ -51,6 +52,8 @@ private:
     juce::Rectangle<int> masterMeterArea;
     float masterMeter = 0.0f;
     int clipTicksLeft = 0;
+    int midiCheckTicks = 0;
+    juce::StringArray triedMidiDevices;
     bool audioDisabled = false;
 
     std::unique_ptr<juce::Component> audioSettingsComponent;

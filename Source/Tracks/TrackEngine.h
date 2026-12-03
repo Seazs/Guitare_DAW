@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "../Effects/EffectBase.h"
 #include "../VST/VSTPluginManager.h"
+#include <array>
 #include <functional>
 
 using EffectPtr = std::shared_ptr<EffectBase>;
@@ -24,6 +25,9 @@ struct Track
     juce::String name;
     juce::Colour colour;
     std::vector<EffectPtr> effects;
+    juce::String midiDevice;                // "" = off, "*" = any, else a device identifier
+    juce::String midiDeviceName;
+    MidiBindings midiBindings;
 
     // Shared with the audio thread
     std::atomic<int> input { inputAuto };
@@ -33,6 +37,12 @@ struct Track
     std::atomic<bool> solo { false };
     std::atomic<bool> toLooper { true };
     std::atomic<float> peak { 0.0f };
+    std::atomic<int> midiSource { 0 };      // 0 = off, 1 = any, else hash of the identifier
+    std::atomic<int> midiChannel { 0 };     // 0 = all
+    std::atomic<bool> midiReset { false };
+    std::atomic<bool> midiActivity { false };
+
+    void setMidi(const juce::String& identifier, const juce::String& name, int channel);
 
     // Audio thread only
     juce::SmoothedValue<float> smoothedGain;
@@ -44,7 +54,7 @@ using TrackPtr = std::shared_ptr<Track>;
 // Runs every track, sends the chosen ones through the looper and mixes the result.
 // Structure changes happen on the message thread and are published as a new snapshot,
 // so the audio thread never sees a half-edited list and never deletes an effect.
-class TrackEngine : private juce::Timer
+class TrackEngine : public juce::MidiInputCallback, private juce::Timer
 {
 public:
     explicit TrackEngine(VSTPluginManager& manager);
@@ -62,6 +72,15 @@ public:
     std::atomic<float> masterPeak { 0.0f };
     std::atomic<bool> masterClipped { false };
     std::atomic<int> tunerInput { Track::inputAuto };
+
+    // MIDI
+    void handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& message) override;
+    void queueMidi(const juce::String& deviceIdentifier, const juce::MidiMessage& message);
+    void startMidiLearn(const TrackPtr& track, const EffectPtr& effect, const juce::String& key);
+    void cancelMidiLearn() { learnKey.clear(); learnTrack.reset(); learnEffect.reset(); }
+    bool isLearningMidi() const { return learnKey.isNotEmpty(); }
+    juce::String getLastMidiText() const { return lastMidiText; }
+    std::function<void()> onMidiLearned;
 
     // Message thread
     const std::vector<TrackPtr>& getTracks() const { return tracks; }
@@ -92,6 +111,27 @@ private:
     void restoreEffects(Track& track, const juce::XmlElement& xml);
     void fillInput(juce::AudioBuffer<float>& destination, int mode, int numSamples) const;
     void processChunk(const RenderGraph& graph, int numSamples);
+    void collectMidi();
+    void handleControlMessage(const juce::MidiMessage& message);
+    bool applyBinding(MidiBinding& binding, const juce::MidiMessage& message, float& value, bool& pressed) const;
+
+    struct MidiEvent { juce::uint8 data[3]; int size; int source; };
+    struct MidiQueue
+    {
+        juce::AbstractFifo fifo { 1024 };
+        std::array<MidiEvent, 1024> events;
+        void push(const MidiEvent& event);
+    };
+
+    juce::CriticalSection midiWriteLock;    // several devices can write at once
+    MidiQueue audioMidi, controlMidi;
+    std::array<MidiEvent, 1024> blockMidi;
+    int numBlockMidi = 0;
+    juce::MidiBuffer trackMidi;
+
+    juce::String learnKey, lastMidiText;
+    std::weak_ptr<Track> learnTrack;
+    std::weak_ptr<EffectBase> learnEffect;
 
     VSTPluginManager& pluginManager;
     std::vector<TrackPtr> tracks;

@@ -87,6 +87,15 @@ public:
         }
     }
 
+    void update()
+    {
+        if (shownEnabled != effect->isEnabled())
+        {
+            shownEnabled = effect->isEnabled();
+            repaint();
+        }
+    }
+
     void mouseEnter(const juce::MouseEvent&) override { repaint(); }
     void mouseExit(const juce::MouseEvent&) override { repaint(); }
 
@@ -165,6 +174,7 @@ private:
     TrackPtr track;
     EffectPtr effect;
     bool failed = false;
+    bool shownEnabled = true;
 };
 
 //==============================================================================
@@ -187,6 +197,7 @@ public:
         naturalWidth = width;
     }
 
+    void update() { for (auto* chip : chips) chip->update(); }
     void fitTo(int visibleWidth, int height) { setSize(juce::jmax(naturalWidth, visibleWidth), height); }
 
     void resized() override
@@ -336,6 +347,11 @@ public:
         menuButton.onClick = [this] { owner.showTrackMenu(track, menuButton); };
         addAndMakeVisible(menuButton);
 
+        midiButton.setTooltip("MIDI device that plays this track");
+        midiButton.onClick = [this] { owner.showMidiMenu(track, midiButton); };
+        addAndMakeVisible(midiButton);
+        updateMidiText();
+
         chainViewport.setViewedComponent(&chain, false);
         chainViewport.setScrollBarsShown(false, true);
         chainViewport.setScrollBarThickness(6);
@@ -384,6 +400,9 @@ public:
             g.drawText(juce::String(number), 14, 12, 14, 30, juce::Justification::centred);
         }
 
+        g.setColour(midiTicks > 0 ? onGreen : juce::Colour(0xff313b49));
+        g.fillEllipse(midiLight.toFloat());
+
         auto meter = meterArea.toFloat();
         g.setColour(juce::Colour(0xff151a21));
         g.fillRoundedRectangle(meter, 3.0f);
@@ -422,6 +441,8 @@ public:
         top.removeFromRight(8);
         volume.setBounds(top);
 
+        midiButton.setBounds(area.removeFromRight(170).removeFromTop(34).withTrimmedLeft(8).withTrimmedRight(18));
+        midiLight = juce::Rectangle<int>(midiButton.getRight() + 5, midiButton.getBounds().getCentreY() - 5, 10, 10);
         chainViewport.setBounds(area);
         chain.fitTo(area.getWidth(), area.getHeight() - 8);
     }
@@ -436,6 +457,18 @@ public:
             repaint(meterArea);
         }
 
+        if (track->midiActivity.exchange(false))
+            midiTicks = 5;
+        else if (midiTicks > 0)
+            --midiTicks;
+        repaint(midiLight);
+
+        const double db = juce::Decibels::gainToDecibels(track->gain.load(), minDb);
+        if (!volume.isMouseButtonDown() && std::abs(db - volume.getValue()) > 0.1)
+            volume.setValue(db, juce::dontSendNotification);
+
+        chain.update();
+
         // The number keys change this behind our back.
         if (power.getToggleState() != track->active.load())
         {
@@ -445,6 +478,18 @@ public:
     }
 
 private:
+    void updateMidiText()
+    {
+        juce::String text("MIDI: ");
+        const int channel = track->midiChannel.load();
+        if (track->midiDevice.isEmpty())    text << "Off";
+        else if (track->midiDevice == "*")  text << "All";
+        else                                text << track->midiDeviceName;
+        if (track->midiDevice.isNotEmpty() && channel > 0)
+            text << " ch" << channel;
+        midiButton.setButtonText(text);
+    }
+
     void setupToggle(juce::TextButton& button, std::atomic<bool>& value, const char* tooltip, juce::Colour colour)
     {
         button.setClickingTogglesState(true);
@@ -461,11 +506,12 @@ private:
     PowerButton power;
     juce::Label nameLabel;
     juce::ComboBox inputBox;
-    juce::TextButton muteButton { "M" }, soloButton { "S" }, looperButton { "Loop" }, menuButton { "..." };
+    juce::TextButton muteButton { "M" }, soloButton { "S" }, looperButton { "Loop" }, menuButton { "..." }, midiButton;
     juce::Slider volume;
     ChainView chain;
     juce::Viewport chainViewport;
-    juce::Rectangle<int> meterArea;
+    juce::Rectangle<int> meterArea, midiLight;
+    int midiTicks = 0;
     float shownPeak = 0.0f;
 };
 
@@ -624,6 +670,8 @@ private:
 
         juce::MouseCursor::showWaitCursor();
         owner->engine.addEffect(track, effect);
+        if (item.plugin.isInstrument && track->midiDevice.isEmpty())
+            track->setMidi("*", {}, 0);
         juce::MouseCursor::hideWaitCursor();
 
         owner->selectEffect(track, effect, true);
@@ -667,6 +715,10 @@ public:
                 vst->showPluginEditor(vst->getName() + " - " + owner.selectedTrack->name);
         };
         addChildComponent(openButton);
+
+        learnButton.setTooltip("Link a MIDI knob, pad or key to this effect");
+        learnButton.onClick = [this] { owner.showLearnMenu(learnButton); };
+        addChildComponent(learnButton);
     }
 
     void show(const TrackPtr& track, const EffectPtr& newEffect)
@@ -684,6 +736,7 @@ public:
         extra.reset();          // before the effect it belongs to
         effect = newEffect;
         openButton.setVisible(false);
+        learnButton.setVisible(effect != nullptr);
         message.setVisible(false);
 
         if (effect == nullptr)
@@ -716,6 +769,19 @@ public:
         resized();
     }
 
+    // MIDI can move the controls.
+    void update()
+    {
+        for (auto& control : controls)
+        {
+            const float value = control->parameter->get();
+            if (control->slider != nullptr && !control->slider->isMouseButtonDown())
+                control->slider->setValue(value, juce::dontSendNotification);
+            if (control->box != nullptr)
+                control->box->setSelectedId(juce::roundToInt(value) + 1, juce::dontSendNotification);
+        }
+    }
+
     void paint(juce::Graphics& g) override
     {
         auto area = getLocalBounds().toFloat().reduced(0.5f);
@@ -728,7 +794,9 @@ public:
     void resized() override
     {
         auto area = getLocalBounds().reduced(16, 10);
-        title.setBounds(area.removeFromTop(26));
+        auto titleRow = area.removeFromTop(26);
+        learnButton.setBounds(titleRow.removeFromRight(110));
+        title.setBounds(titleRow);
         area.removeFromTop(4);
 
         if (openButton.isVisible())
@@ -755,6 +823,7 @@ public:
 private:
     struct Control
     {
+        EffectParameter* parameter = nullptr;
         juce::Label label;
         std::unique_ptr<juce::Slider> slider;
         std::unique_ptr<juce::ComboBox> box;
@@ -764,6 +833,7 @@ private:
     {
         auto control = std::make_unique<Control>();
         auto* p = &parameter;
+        control->parameter = p;
         control->label.setText(p->name, juce::dontSendNotification);
         control->label.setColour(juce::Label::textColourId, textDim);
         control->label.setJustificationType(juce::Justification::centred);
@@ -802,6 +872,7 @@ private:
     std::unique_ptr<juce::Component> extra;
     juce::Label title, message;
     juce::TextButton openButton;
+    juce::TextButton learnButton { "MIDI learn" };
     bool firstTime = true;
 };
 
@@ -832,12 +903,14 @@ TracksWorkspace::TracksWorkspace(TrackEngine& e, VSTPluginManager& m, const juce
     panel = std::make_unique<EffectPanel>(*this);
     addAndMakeVisible(*panel);
 
+    engine.onMidiLearned = [this] { refresh(); };
     startTimerHz(30);
     handleAsyncUpdate();
 }
 
 TracksWorkspace::~TracksWorkspace()
 {
+    engine.onMidiLearned = nullptr;
     stopTimer();
     cancelPendingUpdate();
 }
@@ -913,6 +986,17 @@ void TracksWorkspace::timerCallback()
 {
     for (auto& row : rows)
         row->update();
+    panel->update();
+
+    if (engine.isLearningMidi() && juce::Time::getMillisecondCounter() - learnStarted > 20000)
+        engine.cancelMidiLearn();
+
+    const auto last = engine.getLastMidiText();
+    hintLabel.setColour(juce::Label::textColourId, engine.isLearningMidi() ? juce::Colour(0xffe8a33d) : textDim);
+    hintLabel.setText(engine.isLearningMidi()
+                          ? juce::String("MIDI learn: move a knob or press a pad now (20 s)")
+                          : "Keys 1-9: switch sound" + (last.isEmpty() ? juce::String() : "   |   Last MIDI: " + last),
+                      juce::dontSendNotification);
 }
 
 void TracksWorkspace::setInputNames(const juce::StringArray& names)
@@ -998,6 +1082,121 @@ juce::Array<juce::File> TracksWorkspace::findPresets() const
     return files;
 }
 
+void TracksWorkspace::showMidiMenu(const TrackPtr& track, juce::Component& anchor)
+{
+    selectTrack(track);
+    juce::PopupMenu menu;
+    menu.addItem(1, "Off", true, track->midiDevice.isEmpty());
+    menu.addItem(2, "All devices", true, track->midiDevice == "*");
+    menu.addSeparator();
+
+    const auto devices = midiDevices;
+    bool found = false;
+    for (int i = 0; i < devices.size(); ++i)
+    {
+        const bool ticked = track->midiDevice == devices[i].identifier;
+        found = found || ticked;
+        menu.addItem(100 + i, devices[i].name, true, ticked);
+    }
+    if (!found && track->midiDevice.isNotEmpty() && track->midiDevice != "*")
+        menu.addItem(3, track->midiDeviceName + " (missing)", false, true);
+
+    juce::PopupMenu channels;
+    channels.addItem(10, "All channels", true, track->midiChannel.load() == 0);
+    for (int i = 1; i <= 16; ++i)
+        channels.addItem(10 + i, "Channel " + juce::String(i), true, track->midiChannel.load() == i);
+    menu.addSeparator();
+    menu.addSubMenu("Channel", channels, track->midiDevice.isNotEmpty());
+
+    juce::Component::SafePointer<TracksWorkspace> safe(this);
+    auto t = track;
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(anchor),
+        [safe, t, devices](int result)
+        {
+            if (safe == nullptr || result == 0)
+                return;
+            const int channel = t->midiChannel.load();
+            if (result == 1)        t->setMidi({}, {}, channel);
+            else if (result == 2)   t->setMidi("*", {}, channel);
+            else if (result >= 100) t->setMidi(devices[result - 100].identifier, devices[result - 100].name, channel);
+            else if (result >= 10)  t->setMidi(t->midiDevice, t->midiDeviceName, result - 10);
+            safe->refresh();
+        });
+}
+
+juce::String TracksWorkspace::bindingText(const MidiBindings& bindings, const juce::String& key)
+{
+    const auto* binding = bindings.find(key);
+    return binding == nullptr ? juce::String() : "  (" + binding->describe() + ")";
+}
+
+void TracksWorkspace::learn(const TrackPtr& track, const EffectPtr& effect, const juce::String& key)
+{
+    learnStarted = juce::Time::getMillisecondCounter();
+    engine.startMidiLearn(track, effect, key);
+}
+
+void TracksWorkspace::showLearnMenu(juce::Component& anchor)
+{
+    auto track = selectedTrack;
+    auto effect = selectedEffect;
+    if (track == nullptr || effect == nullptr)
+        return;
+
+    juce::StringArray keys { "enabled" }, names { "On / off" };
+    for (const auto& p : effect->getParameters())
+    {
+        keys.add(p->id);
+        names.add(p->name);
+    }
+
+    auto* vst = dynamic_cast<VSTEffect*>(effect.get());
+    if (vst != nullptr)
+    {
+        for (const auto& binding : effect->midiBindings.list)
+        {
+            if (!keys.contains(binding.key))
+            {
+                keys.add(binding.key);
+                names.add(vst->getControlName(binding.key));
+            }
+        }
+
+        const auto last = vst->getLastMovedKey();
+        if (last.isNotEmpty() && !keys.contains(last))
+        {
+            keys.add(last);
+            names.add("Last moved: " + vst->getControlName(last));
+        }
+    }
+
+    juce::PopupMenu menu, clearMenu;
+    menu.addSectionHeader("Choose what to control");
+    for (int i = 0; i < keys.size(); ++i)
+    {
+        const auto text = names[i] + bindingText(effect->midiBindings, keys[i]);
+        menu.addItem(1000 + i, text);
+        if (effect->midiBindings.find(keys[i]) != nullptr)
+            clearMenu.addItem(5000 + i, text);
+    }
+    if (vst != nullptr && vst->getLastMovedKey().isEmpty())
+        menu.addItem(1, "Move a control in the plugin window to see it here", false);
+    menu.addSeparator();
+    menu.addSubMenu("Remove a link", clearMenu, clearMenu.getNumItems() > 0);
+
+    juce::Component::SafePointer<TracksWorkspace> safe(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(anchor),
+        [safe, track, effect, keys](int result)
+        {
+            if (safe == nullptr || result < 1000)
+                return;
+            if (result >= 5000)
+                effect->midiBindings.remove(keys[result - 5000]);
+            else
+                safe->learn(track, effect, keys[result - 1000]);
+        });
+}
+
 void TracksWorkspace::showAddTrackMenu()
 {
     const auto presets = findPresets();
@@ -1060,6 +1259,13 @@ void TracksWorkspace::showTrackMenu(const TrackPtr& track, juce::Component& anch
     menu.addItem(3, "Move down", track != tracks.back());
     menu.addSubMenu("Colour", colourMenu);
     menu.addSeparator();
+    juce::PopupMenu learnMenu;
+    learnMenu.addItem(30, "Volume" + bindingText(track->midiBindings, "volume"));
+    learnMenu.addItem(31, "Play this track" + bindingText(track->midiBindings, "play"));
+    learnMenu.addSeparator();
+    learnMenu.addItem(32, "Remove both links", !track->midiBindings.list.empty());
+    menu.addSubMenu("MIDI learn", learnMenu);
+    menu.addSeparator();
     menu.addItem(4, "Save as preset...");
     menu.addSubMenu(juce::String("Load a preset (replaces the effects)"), presetMenu, !presets.isEmpty());
     menu.addSeparator();
@@ -1079,6 +1285,9 @@ void TracksWorkspace::showTrackMenu(const TrackPtr& track, juce::Component& anch
             else if (result == 3)  eng.moveTrack(t, 1);
             else if (result == 4)  safe->askPresetName(t);
             else if (result == 5)  safe->confirmRemoveTrack(t);
+            else if (result == 30) safe->learn(t, nullptr, "volume");
+            else if (result == 31) safe->learn(t, nullptr, "play");
+            else if (result == 32) t->midiBindings.list.clear();
             else if (result >= 100)
             {
                 if (auto xml = juce::parseXML(presets[result - 100]))

@@ -27,6 +27,8 @@ VSTEffect::VSTEffect(VSTPluginManager& manager, const juce::PluginDescription& d
 VSTEffect::~VSTEffect()
 {
     closePluginEditor();
+    if (pluginInstance != nullptr)
+        pluginInstance->removeListener(this);
 }
 
 bool VSTEffect::loadPlugin(double sampleRate, int blockSize)
@@ -42,6 +44,7 @@ bool VSTEffect::loadPlugin(double sampleRate, int blockSize)
     }
 
     configureBuses();
+    pluginInstance->addListener(this);
     return true;
 }
 
@@ -80,12 +83,51 @@ void VSTEffect::prepareToPlay(double sampleRate, int blockSize)
                                     pluginInstance->getTotalNumInputChannels(),
                                     pluginInstance->getTotalNumOutputChannels());
     pluginBuffer.setSize(channels, blockSize);
-    midiBuffer.ensureSize(512);
+    midiBuffer.ensureSize(16384);
 
     applyPendingState();
 }
 
 void VSTEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
+{
+    midiBuffer.clear();
+    run(buffer, startSample, numSamples);
+}
+
+void VSTEffect::processWithMidi(juce::AudioBuffer<float>& buffer, int numSamples, const juce::MidiBuffer& midi)
+{
+    midiBuffer.clear();
+
+    if (flushNotes)
+    {
+        flushNotes = false;
+        for (int i = 0; i < 16 * 128; ++i)
+            if (heldNotes[(size_t) i])
+                midiBuffer.addEvent(juce::MidiMessage::noteOff(i / 128 + 1, i % 128), 0);
+        heldNotes.reset();
+    }
+
+    if (!isEnabled())
+        flushNotes = true;      // a key may be released while the plugin is off
+
+    for (const auto metadata : midi)
+    {
+        if (metadata.numBytes == 3)
+        {
+            const int status = metadata.data[0] & 0xf0;
+            const size_t index = (size_t) ((metadata.data[0] & 0x0f) * 128 + metadata.data[1]);
+            if (status == 0x90 && metadata.data[2] > 0 && isEnabled())
+                heldNotes.set(index);
+            else if (status == 0x80 || status == 0x90)
+                heldNotes.reset(index);
+        }
+        midiBuffer.addEvent(metadata.data, metadata.numBytes, metadata.samplePosition);
+    }
+
+    run(buffer, 0, numSamples);
+}
+
+void VSTEffect::run(juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
 {
     if (!isEnabled() || pluginInstance == nullptr
         || numSamples > pluginBuffer.getNumSamples() || buffer.getNumChannels() < 2)
@@ -112,8 +154,6 @@ void VSTEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int n
             block.copyFrom(1, 0, buffer, 1, startSample, numSamples);
         }
     }
-
-    midiBuffer.clear();
 
     {
         const juce::ScopedLock lock(pluginInstance->getCallbackLock());
@@ -214,4 +254,60 @@ void VSTEffect::applyPendingState()
 
     pluginInstance->setStateInformation(pendingState.getData(), static_cast<int>(pendingState.getSize()));
     pendingState.reset();
+}
+
+//==============================================================================
+// MIDI learn
+
+void VSTEffect::audioProcessorParameterChangeGestureBegin(juce::AudioProcessor*, int index)
+{
+    sawGesture.store(true);
+    lastMoved.store(index);
+}
+
+void VSTEffect::audioProcessorParameterChanged(juce::AudioProcessor*, int index, float)
+{
+    if (!sawGesture.load())
+        lastMoved.store(index);
+}
+
+juce::String VSTEffect::getLastMovedKey() const
+{
+    const int index = lastMoved.load();
+    if (pluginInstance == nullptr || index < 0 || index >= pluginInstance->getParameters().size())
+        return {};
+
+    if (auto* p = dynamic_cast<juce::HostedAudioProcessorParameter*>(pluginInstance->getParameters()[index]))
+        return "vst:" + p->getParameterID();
+    return "vst#" + juce::String(index);
+}
+
+juce::AudioProcessorParameter* VSTEffect::findControl(const juce::String& key) const
+{
+    if (pluginInstance == nullptr)
+        return nullptr;
+
+    const auto& all = pluginInstance->getParameters();
+    if (key.startsWith("vst#"))
+        return all[key.substring(4).getIntValue()];
+
+    if (key.startsWith("vst:"))
+        for (auto* candidate : all)
+            if (auto* p = dynamic_cast<juce::HostedAudioProcessorParameter*>(candidate))
+                if (p->getParameterID() == key.substring(4))
+                    return candidate;
+
+    return nullptr;
+}
+
+juce::String VSTEffect::getControlName(const juce::String& key) const
+{
+    auto* control = findControl(key);
+    return control != nullptr ? control->getName(40) : juce::String();
+}
+
+void VSTEffect::applyMidiValue(const juce::String& key, float value)
+{
+    if (auto* control = findControl(key))
+        control->setValueNotifyingHost(value);
 }

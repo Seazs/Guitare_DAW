@@ -30,7 +30,14 @@ Built-in pedals: Noise Gate, Overdrive, Distortion, Transpose, Cabinet, Delay, R
 ### VST3 plugins
 
 The plugin list is saved after the first scan. Use **Rescan plugins** in the **+** menu to update it.
-MIDI input is not supported yet.
+
+### MIDI
+
+- MIDI keyboards are detected and opened automatically.
+- The **MIDI** button on each track chooses the device and channel that play its plugins. The light next to it blinks when the track receives MIDI.
+- **MIDI learn** links a knob, pad or key to an effect control. Click an effect, then **MIDI learn** in its settings. For a VST, first move a control in its window.
+- Track volume and "Play this track" can be linked in the **...** menu.
+- The last MIDI message is shown at the top of the Tracks page.
 
 On Windows, the default scan locations are:
 

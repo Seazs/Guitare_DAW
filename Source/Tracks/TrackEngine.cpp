@@ -84,7 +84,7 @@ TrackEngine::TrackEngine(VSTPluginManager& manager)
 {
     liveGraph = std::make_shared<RenderGraph>();
     prepareToPlay(currentSampleRate, currentBlockSize, 0);
-    startTimer(250);
+    startTimer(15);
 }
 
 TrackEngine::~TrackEngine()
@@ -100,6 +100,11 @@ void TrackEngine::prepareToPlay(double sampleRate, int blockSize, int numInputs)
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     currentBlockSize = juce::jmax(16, blockSize);
     numDeviceInputs = juce::jmax(0, numInputs);
+
+    // Drop notes played while the audio was stopped
+    const auto waiting = audioMidi.fifo.read(audioMidi.fifo.getNumReady());
+    juce::ignoreUnused(waiting);
+    trackMidi.ensureSize(16384);
 
     inputBuffer.setSize(juce::jmax(2, numDeviceInputs), currentBlockSize);
     workBuffer.setSize(2, currentBlockSize);
@@ -158,6 +163,7 @@ void TrackEngine::process(const juce::AudioSourceChannelInfo& info)
                 inputBuffer.clear(channel, 0, numSamples);
         }
 
+        collectMidi();
         processChunk(*graph, numSamples);
 
         for (int channel = 0; channel < device.getNumChannels(); ++channel)
@@ -247,8 +253,28 @@ void TrackEngine::processChunk(const RenderGraph& graph, int numSamples)
 
         fillInput(workBuffer, track.input.load(), numSamples);
 
+        trackMidi.clear();
+        const int source = track.midiSource.load();
+        const int channel = track.midiChannel.load();
+        if (track.midiReset.exchange(false))
+            for (const auto& effect : item.effects)
+                effect->releaseNotes();
+
+        if (source != 0)
+        {
+            for (int i = 0; i < numBlockMidi; ++i)
+            {
+                const auto& event = blockMidi[(size_t) i];
+                if ((source == 1 || source == event.source)
+                    && (channel == 0 || channel == (event.data[0] & 0x0f) + 1))
+                    trackMidi.addEvent(event.data, event.size, 0);
+            }
+            if (!trackMidi.isEmpty())
+                track.midiActivity.store(true);
+        }
+
         for (const auto& effect : item.effects)
-            effect->process(workBuffer, 0, numSamples);
+            effect->processWithMidi(workBuffer, numSamples, trackMidi);
 
         track.smoothedGain.applyGain(workBuffer, numSamples);
 
@@ -278,6 +304,162 @@ void TrackEngine::processChunk(const RenderGraph& graph, int numSamples)
 }
 
 //==============================================================================
+// MIDI
+
+namespace
+{
+    int midiHash(const juce::String& identifier)
+    {
+        if (identifier.isEmpty()) return 0;
+        if (identifier == "*")    return 1;
+        const int hash = identifier.hashCode();
+        return hash == 0 || hash == 1 ? hash + 2 : hash;
+    }
+}
+
+void Track::setMidi(const juce::String& identifier, const juce::String& deviceName, int channel)
+{
+    midiDevice = identifier;
+    midiDeviceName = deviceName;
+    midiSource.store(midiHash(identifier));
+    midiChannel.store(juce::jlimit(0, 16, channel));
+    midiReset.store(true);
+}
+
+void TrackEngine::MidiQueue::push(const MidiEvent& event)
+{
+    const auto scope = fifo.write(1);
+    scope.forEach([this, &event](int i) { events[(size_t) i] = event; });
+}
+
+void TrackEngine::handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& message)
+{
+    queueMidi(source != nullptr ? source->getIdentifier() : juce::String(), message);
+}
+
+void TrackEngine::queueMidi(const juce::String& identifier, const juce::MidiMessage& message)
+{
+    const int size = message.getRawDataSize();
+    if (size < 2 || size > 3 || message.getChannel() == 0)
+        return;     // clock, sysex...
+
+    MidiEvent event {};
+    std::copy_n(message.getRawData(), size, event.data);
+    event.size = size;
+    event.source = midiHash(identifier);
+
+    const juce::ScopedLock lock(midiWriteLock);
+    audioMidi.push(event);
+    controlMidi.push(event);
+}
+
+void TrackEngine::collectMidi()
+{
+    numBlockMidi = 0;
+    const auto scope = audioMidi.fifo.read(audioMidi.fifo.getNumReady());
+    scope.forEach([this](int i) { blockMidi[(size_t) numBlockMidi++] = audioMidi.events[(size_t) i]; });
+}
+
+void TrackEngine::startMidiLearn(const TrackPtr& track, const EffectPtr& effect, const juce::String& key)
+{
+    learnTrack = track;
+    learnEffect = effect;
+    learnKey = key;
+}
+
+// Returns true if the message is for this binding.
+bool TrackEngine::applyBinding(MidiBinding& binding, const juce::MidiMessage& m, float& value, bool& pressed) const
+{
+    if (m.getChannel() != binding.channel)
+        return false;
+
+    int raw = 0;
+    if (binding.isNote)
+    {
+        if (!m.isNoteOnOrOff() || m.getNoteNumber() != binding.number)
+            return false;
+        raw = m.isNoteOn() ? 127 : 0;
+    }
+    else
+    {
+        if (!m.isController() || m.getControllerNumber() != binding.number)
+            return false;
+        raw = m.getControllerValue();
+    }
+
+    pressed = raw >= 64 && binding.lastValue < 64;
+    binding.lastValue = raw;
+    value = (float) raw / 127.0f;
+    return true;
+}
+
+void TrackEngine::handleControlMessage(const juce::MidiMessage& m)
+{
+    if (m.isNoteOn())
+        lastMidiText = "note " + juce::String(m.getNoteNumber()) + ", ch " + juce::String(m.getChannel());
+    else if (m.isController())
+        lastMidiText = "CC " + juce::String(m.getControllerNumber()) + " = "
+                       + juce::String(m.getControllerValue()) + ", ch " + juce::String(m.getChannel());
+
+    if (learnKey.isNotEmpty() && (m.isNoteOn() || m.isController()))
+    {
+        MidiBinding binding;
+        binding.key = learnKey;
+        binding.channel = m.getChannel();
+        binding.isNote = m.isNoteOn();
+        binding.number = m.isNoteOn() ? m.getNoteNumber() : m.getControllerNumber();
+        binding.lastValue = 127;        // the learning press itself does nothing
+
+        if (auto effect = learnEffect.lock())
+            effect->midiBindings.set(binding);
+        else if (auto track = learnTrack.lock())
+            track->midiBindings.set(binding);
+
+        cancelMidiLearn();
+        if (onMidiLearned)
+            onMidiLearned();
+        return;
+    }
+
+    for (size_t i = 0; i < tracks.size(); ++i)
+    {
+        auto& track = *tracks[i];
+        float value = 0.0f;
+        bool pressed = false;
+
+        for (auto& binding : track.midiBindings.list)
+        {
+            if (!applyBinding(binding, m, value, pressed))
+                continue;
+            if (binding.key == "volume")
+                track.gain.store(juce::Decibels::decibelsToGain(-60.0f + value * 72.0f, -60.0f));
+            else if (binding.key == "play" && pressed)
+                selectTrackByNumber((int) i);
+        }
+
+        for (auto& effect : track.effects)
+        {
+            for (auto& binding : effect->midiBindings.list)
+            {
+                if (!applyBinding(binding, m, value, pressed))
+                    continue;
+                if (binding.key == "enabled")
+                {
+                    if (pressed)
+                        effect->setEnabled(!effect->isEnabled());
+                }
+                else if (!binding.isNote)
+                    effect->applyMidiValue(binding.key, value);
+                else if (m.isNoteOn())
+                    effect->applyMidiValue(binding.key, 1.0f);
+                else
+                    effect->applyMidiValue(binding.key, 0.0f);
+            }
+        }
+    }
+}
+
+//==============================================================================
 // Publishing
 
 void TrackEngine::publish()
@@ -297,6 +479,15 @@ void TrackEngine::publish()
 // Frees old snapshots here, never on the audio thread.
 void TrackEngine::timerCallback()
 {
+    if (const int ready = controlMidi.fifo.getNumReady())
+    {
+        const auto scope = controlMidi.fifo.read(ready);
+        std::vector<MidiEvent> events;
+        scope.forEach([this, &events](int i) { events.push_back(controlMidi.events[(size_t) i]); });
+        for (const auto& event : events)
+            handleControlMessage(juce::MidiMessage(event.data, event.size));
+    }
+
     retiredGraphs.erase(std::remove_if(retiredGraphs.begin(), retiredGraphs.end(),
                             [](const GraphPtr& g) { return g.use_count() == 1; }),
                         retiredGraphs.end());
@@ -311,6 +502,8 @@ TrackPtr TrackEngine::addTrack(const juce::String& name, int input)
     track->name = name;
     track->colour = trackColour(tracks.size());
     track->input.store(input);
+    if (input == Track::inputNone)
+        track->setMidi("*", {}, 0);
     prepareTrack(*track);
     tracks.push_back(track);
     publish();
@@ -330,6 +523,10 @@ TrackPtr TrackEngine::addTrackFromXml(const juce::XmlElement& xml, int index)
     track->muted.store(xml.getBoolAttribute("muted", false));
     track->solo.store(xml.getBoolAttribute("solo", false));
     track->toLooper.store(xml.getBoolAttribute("toLooper", true));
+    // Saved before MIDI existed: instrument tracks listen to every device.
+    track->setMidi(xml.getStringAttribute("midiDevice", track->input.load() == Track::inputNone ? "*" : ""),
+                   xml.getStringAttribute("midiDeviceName"), xml.getIntAttribute("midiChannel"));
+    track->midiBindings.readFrom(xml);
     prepareTrack(*track);
     restoreEffects(*track, xml);
 
@@ -468,6 +665,10 @@ std::unique_ptr<juce::XmlElement> TrackEngine::createTrackXml(const Track& track
     xml->setAttribute("muted", track.muted.load());
     xml->setAttribute("solo", track.solo.load());
     xml->setAttribute("toLooper", track.toLooper.load());
+    xml->setAttribute("midiDevice", track.midiDevice);
+    xml->setAttribute("midiDeviceName", track.midiDeviceName);
+    xml->setAttribute("midiChannel", track.midiChannel.load());
+    track.midiBindings.writeTo(*xml);
 
     for (const auto& effect : track.effects)
         xml->addChildElement(effect->createStateXml().release());

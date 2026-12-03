@@ -217,6 +217,8 @@ MainComponent::MainComponent()
     if (audioDisabled)
         return;
 
+    deviceManager.addMidiInputDeviceCallback({}, &engine);
+
     if (juce::RuntimePermissions::isRequired(juce::RuntimePermissions::recordAudio)
         && !juce::RuntimePermissions::isGranted(juce::RuntimePermissions::recordAudio))
     {
@@ -236,6 +238,7 @@ MainComponent::MainComponent()
 MainComponent::~MainComponent()
 {
     stopTimer();
+    deviceManager.removeMidiInputDeviceCallback({}, &engine);
     savePersistedState();
     shutdownAudio();
     setLookAndFeel(nullptr);
@@ -453,6 +456,12 @@ void MainComponent::timerCallback()
         return;
     }
 
+    if (--midiCheckTicks <= 0)
+    {
+        midiCheckTicks = 20;
+        updateMidiDevices();
+    }
+
     auto* audioDevice = deviceManager.getCurrentAudioDevice();
     if (audioDeviceNeedsRecovery.load()
         || audioDevice == nullptr
@@ -478,6 +487,34 @@ void MainComponent::timerCallback()
                 names.add(all[i]);
         tracksWorkspace->setInputNames(names);
     }
+}
+
+// Opens every MIDI input, including those plugged in later. A device that refuses
+// to open (used by another program) is tried again only after being unplugged.
+void MainComponent::updateMidiDevices()
+{
+    const auto devices = juce::MidiInput::getAvailableDevices();
+    juce::StringArray present;
+
+    for (const auto& device : devices)
+    {
+        present.add(device.identifier);
+        if (deviceManager.isMidiInputDeviceEnabled(device.identifier))
+        {
+            triedMidiDevices.removeString(device.identifier);
+        }
+        else if (!triedMidiDevices.contains(device.identifier))
+        {
+            triedMidiDevices.add(device.identifier);
+            deviceManager.setMidiInputDeviceEnabled(device.identifier, true);
+        }
+    }
+
+    for (int i = triedMidiDevices.size(); --i >= 0;)
+        if (!present.contains(triedMidiDevices[i]))
+            triedMidiDevices.remove(i);
+
+    tracksWorkspace->setMidiDevices(devices);
 }
 
 void MainComponent::tryRestoreAudioDevice()
