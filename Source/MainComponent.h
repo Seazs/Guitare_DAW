@@ -30,6 +30,7 @@ private:
     void restoreLooperState();
     void configureDefaultAudioDevice();
     void setupLoopTab();
+    void applyTheme(int index);
     void selectWorkspace(int tabIndex);
     void timerCallback() override;
     void tryRestoreAudioDevice();

@@ -7882,6 +7882,6 @@
     <ResourceCompile Include="app.rc" />
   </ItemGroup>
   <ItemGroup>
-    <Image Include="C:\Users\alexandre\Downloads\Icône-de-pédale-looper-néon.ico" />
+    <Image Include="..\..\imgs\logo\GuitarFX-1I.ico" />
   </ItemGroup>
 </Project>

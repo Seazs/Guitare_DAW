@@ -16,11 +16,11 @@ public:
         : owner(ownerIn), laneIndex(laneIndexIn)
     {
         titleLabel.setFont(UiStyle::makeFont(15.0f, true));
-        titleLabel.setColour(juce::Label::textColourId, UiStyle::textBright);
+        UiStyle::setThemeColour(titleLabel, juce::Label::textColourId, UiStyle::textBright);
         addAndMakeVisible(titleLabel);
 
         statusLabel.setFont(UiStyle::makeFont(12.0f));
-        statusLabel.setColour(juce::Label::textColourId, UiStyle::textDim);
+        UiStyle::setThemeColour(statusLabel, juce::Label::textColourId, UiStyle::textDim);
         addAndMakeVisible(statusLabel);
 
         muteButton.setClickingTogglesState(true);
@@ -79,18 +79,18 @@ public:
         const bool ready = owner.tracks[laneIndex].ready.load();
         const bool recording = owner.tracks[laneIndex].recording.load();
 
-        const auto accent = recording ? juce::Colour(0xffe0565b)
-                                      : ready ? juce::Colour(0xff3b82f6) : juce::Colour(0xff566273);
+        const auto accent = recording ? UiStyle::bad
+                                      : ready ? UiStyle::accent : UiStyle::lampOff;
 
-        UiStyle::drawCard(g, getLocalBounds(), recording ? juce::Colour(0xff33252d) : UiStyle::card);
+        UiStyle::drawCard(g, getLocalBounds(), recording ? UiStyle::cardRecording : UiStyle::card);
         g.setColour(accent);
         g.fillRoundedRectangle(6.0f, 10.0f, 4.0f, (float) getHeight() - 20.0f, 2.0f);
 
         auto waveformArea = getWaveformArea().toFloat();
-        g.setColour(juce::Colour(0xff0f1319));
+        g.setColour(UiStyle::inset);
         g.fillRoundedRectangle(waveformArea, 8.0f);
 
-        g.setColour(juce::Colour(0xff2f3742));
+        g.setColour(UiStyle::cardOutline);
         g.drawRoundedRectangle(waveformArea, 8.0f, 1.0f);
 
         drawGrid(g, waveformArea);
@@ -218,7 +218,7 @@ private:
 
     void drawGrid(juce::Graphics& g, const juce::Rectangle<float>& waveformBounds)
     {
-        g.setColour(juce::Colour(0xff222832));
+        g.setColour(UiStyle::cardOutline);
         for (int i = 1; i < 4; ++i)
         {
             const float x = waveformBounds.getX() + waveformBounds.getWidth() * (static_cast<float>(i) / 4.0f);
@@ -234,7 +234,7 @@ private:
 
         if (!track.ready.load() || totalSamples <= 0 || track.buffer.getNumSamples() <= 0)
         {
-            g.setColour(juce::Colour(0xff3a4150));
+            g.setColour(UiStyle::textDim);
             g.drawFittedText("Empty lane", waveformBounds.toNearestInt(), juce::Justification::centred, 1);
             return;
         }
@@ -270,7 +270,7 @@ private:
             waveformPath.lineTo(xPos, centreY + yOffset);
         }
 
-        g.setColour(track.recording.load() ? juce::Colour(0xffff8ae5) : juce::Colour(0xff6ec0ff));
+        g.setColour(track.recording.load() ? UiStyle::bad : UiStyle::accentText);
         g.strokePath(waveformPath, juce::PathStrokeType(1.4f));
     }
 
@@ -286,7 +286,7 @@ private:
         const float trimStartX = waveformBounds.getX() + waveformBounds.getWidth() * (startPercent / 100.0f);
         const float trimEndX = waveformBounds.getRight() - waveformBounds.getWidth() * (endPercent / 100.0f);
 
-        g.setColour(juce::Colour(0xff1b2028).withAlpha(0.82f));
+        g.setColour(UiStyle::card.withAlpha(0.82f));
         g.fillRect(waveformBounds.getX(), waveformBounds.getY(), trimStartX - waveformBounds.getX(), waveformBounds.getHeight());
         g.fillRect(trimEndX, waveformBounds.getY(), waveformBounds.getRight() - trimEndX, waveformBounds.getHeight());
 
@@ -301,28 +301,28 @@ private:
             const float previewWidth = waveformBounds.getWidth()
                 * static_cast<float>(previewSamples) / static_cast<float>(juce::jmax(1, playbackLength));
 
-            g.setColour(juce::Colour(0xff72d6ff).withAlpha(0.20f));
+            g.setColour(UiStyle::accentText.withAlpha(0.20f));
             g.fillRect(trimStartX, waveformBounds.getY(), previewWidth, waveformBounds.getHeight());
             g.fillRect(trimEndX - previewWidth, waveformBounds.getY(), previewWidth, waveformBounds.getHeight());
         }
 
-        g.setColour(juce::Colour(0xff7cd1ff));
+        g.setColour(UiStyle::accentText);
         g.drawLine(trimStartX, waveformBounds.getY(), trimStartX, waveformBounds.getBottom(), 2.0f);
         g.drawLine(trimEndX, waveformBounds.getY(), trimEndX, waveformBounds.getBottom(), 2.0f);
 
         const auto startHandle = getTrimHandleRect(waveformBounds.toNearestInt(), true).toFloat();
         const auto endHandle = getTrimHandleRect(waveformBounds.toNearestInt(), false).toFloat();
 
-        g.setColour(juce::Colour(0xff8fd3ff));
+        g.setColour(UiStyle::accentText);
         g.fillRoundedRectangle(startHandle.reduced(1.0f), 3.0f);
         g.fillRoundedRectangle(endHandle.reduced(1.0f), 3.0f);
 
-        g.setColour(juce::Colour(0xff12161d));
+        g.setColour(UiStyle::inset);
         g.fillRect(startHandle.getCentreX() - 1.0f, startHandle.getY() + 4.0f, 2.0f, startHandle.getHeight() - 8.0f);
         g.fillRect(endHandle.getCentreX() - 1.0f, endHandle.getY() + 4.0f, 2.0f, endHandle.getHeight() - 8.0f);
 
         g.setFont(juce::Font(11.0f, juce::Font::bold));
-        g.setColour(juce::Colour(0xffd8e7ff));
+        g.setColour(UiStyle::textBright);
         g.drawText("in", juce::Rectangle<int>(juce::roundToInt(trimStartX) + 5, waveformBounds.getY() - 2, 18, 14), juce::Justification::centredLeft);
         g.drawText("out", juce::Rectangle<int>(juce::roundToInt(trimEndX) - 23, waveformBounds.getY() - 2, 24, 14), juce::Justification::centredRight);
     }
@@ -353,7 +353,7 @@ private:
             const float x = startX + (endX - startX)
                 * static_cast<float>(playbackPosition) / static_cast<float>(juce::jmax(1, playbackLength));
 
-            g.setColour(juce::Colour(0xffc7cdd5));
+            g.setColour(UiStyle::textNormal);
             g.fillRect(x - 2.0f, waveformBounds.getY(), 4.0f, waveformBounds.getHeight());
             return;
         }
@@ -369,7 +369,7 @@ private:
         const float spanWidth = juce::jmax(1.0f, endX - startX);
         const float x = startX + spanWidth * (static_cast<float>(playheadSample) / static_cast<float>(loopLength));
 
-        g.setColour(juce::Colour(0xff72ff9d));
+        g.setColour(UiStyle::good);
         g.drawLine(x, waveformBounds.getY(), x, waveformBounds.getBottom(), 2.0f);
     }
 
@@ -391,14 +391,14 @@ private:
 LooperTabComponent::LooperTabComponent()
 {
     defaultLoopDirectory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile(ProjectInfo::projectName)
+        .getChildFile("NewProject") // Original app name: keeps existing settings and loops.
         .getChildFile("Loops");
 
     UiStyle::setupTitle(headerLabel, "Looper");
     addAndMakeVisible(headerLabel);
 
     transportLabel.setFont(UiStyle::makeFont(12.0f));
-    transportLabel.setColour(juce::Label::textColourId, UiStyle::textDim);
+    UiStyle::setThemeColour(transportLabel, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(transportLabel);
 
     recordArmButton.onClick = [this]
@@ -469,7 +469,7 @@ LooperTabComponent::LooperTabComponent()
     addAndMakeVisible(chooseLoopDirectoryButton);
 
     loopDirectoryLabel.setFont(UiStyle::makeFont(12.0f));
-    loopDirectoryLabel.setColour(juce::Label::textColourId, UiStyle::textDim);
+    UiStyle::setThemeColour(loopDirectoryLabel, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(loopDirectoryLabel);
     updateLoopDirectoryLabel();
 
@@ -479,8 +479,8 @@ LooperTabComponent::LooperTabComponent()
     addAndMakeVisible(lanesViewport);
 
     AddLaneButton.setButtonText("+ Lane");
-    AddLaneButton.setColour(juce::TextButton::buttonColourId, UiStyle::primaryButton);
-    AddLaneButton.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
+    UiStyle::setThemeColour(AddLaneButton, juce::TextButton::buttonColourId, UiStyle::primaryButton);
+    UiStyle::setThemeColour(AddLaneButton, juce::TextButton::textColourOffId, UiStyle::onAccent);
     AddLaneButton.onClick = [this]
     {
         setTrackCount(currentTrackCount + 1);

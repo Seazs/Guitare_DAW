@@ -35,46 +35,46 @@ class SettingsWorkspace : public juce::Component
 public:
     explicit SettingsWorkspace(juce::AudioDeviceManager& deviceManager)
     {
-        lookAndFeel.setColour(juce::ListBox::backgroundColourId, juce::Colour(0xff171c24));
-        lookAndFeel.setColour(juce::ListBox::textColourId, UiStyle::textBright);
-        lookAndFeel.setColour(juce::ListBox::outlineColourId, UiStyle::outline);
-        lookAndFeel.setColour(juce::ResizableWindow::backgroundColourId, UiStyle::card);
-        lookAndFeel.setColour(juce::Label::textColourId, juce::Colour(0xffd7e0eb));
-        lookAndFeel.setColour(juce::GroupComponent::outlineColourId, juce::Colour(0xff3a4656));
-        lookAndFeel.setColour(juce::GroupComponent::textColourId, juce::Colour(0xffeef3f8));
-        lookAndFeel.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff252d38));
-        lookAndFeel.setColour(juce::ComboBox::textColourId, juce::Colour(0xffeef3f8));
-        lookAndFeel.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff4a586b));
-        lookAndFeel.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2b3543));
-        lookAndFeel.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe6edf5));
-        lookAndFeel.setColour(juce::ToggleButton::textColourId, juce::Colour(0xffd7e0eb));
-        lookAndFeel.setColour(juce::Slider::thumbColourId, juce::Colour(0xff5da2ff));
-        lookAndFeel.setColour(juce::Slider::trackColourId, juce::Colour(0xff3d6fa8));
-        lookAndFeel.setColour(juce::PopupMenu::backgroundColourId, juce::Colour(0xff202733));
-        lookAndFeel.setColour(juce::PopupMenu::textColourId, juce::Colour(0xffeef3f8));
-
         selector = std::make_unique<juce::AudioDeviceSelectorComponent>(
             deviceManager, 1, maxInputs, 1, 2, false, false, false, false);
-        selector->setLookAndFeel(&lookAndFeel);
         selector->setItemHeight(28);
         addAndMakeVisible(selector.get());
 
         UiStyle::setupTitle(titleLabel, "Settings");
         addAndMakeVisible(titleLabel);
-        hintLabel.setText("Audio device", juce::dontSendNotification);
+        hintLabel.setText("Style and audio device", juce::dontSendNotification);
         hintLabel.setFont(UiStyle::makeFont(12.0f));
-        hintLabel.setColour(juce::Label::textColourId, UiStyle::textDim);
+        UiStyle::setThemeColour(hintLabel, juce::Label::textColourId, UiStyle::textDim);
         addAndMakeVisible(hintLabel);
+
+        styleLabel.setText("Style", juce::dontSendNotification);
+        styleLabel.setFont(UiStyle::makeFont(15.0f, true));
+        UiStyle::setThemeColour(styleLabel, juce::Label::textColourId, UiStyle::textBright);
+        addAndMakeVisible(styleLabel);
+
+        for (const auto& name : UiStyle::getThemeNames())
+        {
+            auto* button = themeButtons.add(new juce::TextButton(name));
+            const int index = themeButtons.size() - 1;
+            button->setClickingTogglesState(true);
+            button->setRadioGroupId(1002);
+            button->onClick = [this, index] { if (onThemeChosen) onThemeChosen(index); };
+            addAndMakeVisible(button);
+        }
     }
 
-    ~SettingsWorkspace() override
+    std::function<void(int)> onThemeChosen;
+
+    void showTheme(int index)
     {
-        selector->setLookAndFeel(nullptr);
+        for (int i = 0; i < themeButtons.size(); ++i)
+            themeButtons[i]->setToggleState(i == index, juce::dontSendNotification);
     }
 
     void paint(juce::Graphics& g) override
     {
         g.fillAll(UiStyle::background);
+        UiStyle::drawCard(g, styleArea);
         UiStyle::drawCard(g, cardArea);
     }
 
@@ -85,6 +85,14 @@ public:
         titleLabel.setBounds(header.removeFromLeft(110));
         hintLabel.setBounds(header);
         area.removeFromTop(4);
+        styleArea = area.removeFromTop(58);
+        area.removeFromTop(10);
+        auto styles = styleArea.reduced(16, 14);
+        styleLabel.setBounds(styles.removeFromLeft(70));
+        const int buttonWidth = juce::jmin(120, styles.getWidth() / juce::jmax(1, themeButtons.size()));
+        for (auto* button : themeButtons)
+            button->setBounds(styles.removeFromLeft(buttonWidth).withTrimmedRight(8));
+
         cardArea = area;
         area = area.reduced(16, 14);
         const int width = juce::jmin(760, area.getWidth());
@@ -92,39 +100,20 @@ public:
     }
 
 private:
-    juce::LookAndFeel_V4 lookAndFeel;
     std::unique_ptr<juce::AudioDeviceSelectorComponent> selector;
-    juce::Label titleLabel, hintLabel;
-    juce::Rectangle<int> cardArea;
+    juce::Label titleLabel, hintLabel, styleLabel;
+    juce::OwnedArray<juce::TextButton> themeButtons;
+    juce::Rectangle<int> cardArea, styleArea;
 };
 
 MainComponent::MainComponent()
 {
-    appLookAndFeel.setColour(juce::ResizableWindow::backgroundColourId, juce::Colour(0xff11151b));
-    appLookAndFeel.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff252d38));
-    appLookAndFeel.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff3b82f6));
-    appLookAndFeel.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffc5cfdb));
-    appLookAndFeel.setColour(juce::TextButton::textColourOnId, juce::Colours::white);
-    appLookAndFeel.setColour(juce::ToggleButton::textColourId, juce::Colour(0xffdbe5f0));
-    appLookAndFeel.setColour(juce::Slider::trackColourId, juce::Colour(0xff344456));
-    appLookAndFeel.setColour(juce::Slider::thumbColourId, juce::Colour(0xff63a4ff));
-    appLookAndFeel.setColour(juce::Slider::backgroundColourId, juce::Colour(0xff202733));
-    appLookAndFeel.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff252d38));
-    appLookAndFeel.setColour(juce::ComboBox::textColourId, juce::Colour(0xffedf3fa));
-    appLookAndFeel.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff4a586b));
-    appLookAndFeel.setColour(juce::ListBox::backgroundColourId, juce::Colour(0xff171c24));
-    appLookAndFeel.setColour(juce::ListBox::textColourId, juce::Colour(0xffdbe5f0));
-    appLookAndFeel.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xff3b82f6));
-    appLookAndFeel.setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff344456));
-    appLookAndFeel.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-    appLookAndFeel.setColour(juce::PopupMenu::backgroundColourId, juce::Colour(0xff202733));
-    appLookAndFeel.setColour(juce::PopupMenu::textColourId, juce::Colour(0xffeef3f8));
-    appLookAndFeel.setColour(juce::TextEditor::backgroundColourId, juce::Colour(0xff171c24));
-    appLookAndFeel.setColour(juce::AlertWindow::backgroundColourId, juce::Colour(0xff202733));
+    UiStyle::selectTheme(0);
+    UiStyle::setupLookAndFeel(appLookAndFeel);
     juce::LookAndFeel::setDefaultLookAndFeel(&appLookAndFeel);
     setLookAndFeel(&appLookAndFeel);
 
-    tabs.setColour(juce::TabbedComponent::backgroundColourId, UiStyle::background);
+    UiStyle::setThemeColour(tabs, juce::TabbedComponent::backgroundColourId, UiStyle::background);
     tabs.setOutline(0);
     tabs.setIndent(0);
     addAndMakeVisible(tabs);
@@ -132,17 +121,17 @@ MainComponent::MainComponent()
 
     appTitle.setText("GuitarFX", juce::dontSendNotification);
     appTitle.setFont(juce::Font(24.0f, juce::Font::bold));
-    appTitle.setColour(juce::Label::textColourId, juce::Colour(0xfff2f5f8));
+    UiStyle::setThemeColour(appTitle, juce::Label::textColourId, UiStyle::textBright);
     addAndMakeVisible(appTitle);
 
     appSubtitle.setText("Live guitar workspace", juce::dontSendNotification);
     appSubtitle.setFont(juce::Font(12.0f));
-    appSubtitle.setColour(juce::Label::textColourId, juce::Colour(0xff8e9aaa));
+    UiStyle::setThemeColour(appSubtitle, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(appSubtitle);
 
     audioStatusLabel.setJustificationType(juce::Justification::centredRight);
     audioStatusLabel.setFont(juce::Font(12.0f));
-    audioStatusLabel.setColour(juce::Label::textColourId, juce::Colour(0xffaeb9c8));
+    UiStyle::setThemeColour(audioStatusLabel, juce::Label::textColourId, UiStyle::textNormal);
     addAndMakeVisible(audioStatusLabel);
 
     addAndMakeVisible(tunerComponent);
@@ -150,7 +139,7 @@ MainComponent::MainComponent()
     masterLabel.setText("Master", juce::dontSendNotification);
     masterLabel.setFont(juce::Font(juce::FontOptions(12.0f)));
     masterLabel.setJustificationType(juce::Justification::centredRight);
-    masterLabel.setColour(juce::Label::textColourId, juce::Colour(0xffaeb9c8));
+    UiStyle::setThemeColour(masterLabel, juce::Label::textColourId, UiStyle::textNormal);
     addAndMakeVisible(masterLabel);
 
     masterSlider.setSliderStyle(juce::Slider::LinearHorizontal);
@@ -170,10 +159,10 @@ MainComponent::MainComponent()
         button.setClickingTogglesState(true);
         button.setRadioGroupId(1001);
         button.onClick = [this, tabIndex] { selectWorkspace(tabIndex); };
-        button.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff202733));
-        button.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff2f82ff));
-        button.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffb7c1ce));
-        button.setColour(juce::TextButton::textColourOnId, juce::Colours::white);
+        UiStyle::setThemeColour(button, juce::TextButton::buttonColourId, UiStyle::card);
+        UiStyle::setThemeColour(button, juce::TextButton::buttonOnColourId, UiStyle::accent);
+        UiStyle::setThemeColour(button, juce::TextButton::textColourOffId, UiStyle::textNormal);
+        UiStyle::setThemeColour(button, juce::TextButton::textColourOnId, UiStyle::onAccent);
         addAndMakeVisible(button);
     };
 
@@ -182,7 +171,10 @@ MainComponent::MainComponent()
     configureNavigationButton(settingsButton, 0);
 
     // Audio settings tab
-    audioSettingsComponent = std::make_unique<SettingsWorkspace>(deviceManager);
+    auto settings = std::make_unique<SettingsWorkspace>(deviceManager);
+    settings->showTheme(UiStyle::currentTheme);
+    settings->onThemeChosen = [this](int index) { applyTheme(index); };
+    audioSettingsComponent = std::move(settings);
 
     tabs.addTab("Settings", UiStyle::background, audioSettingsComponent.get(), false);
 
@@ -245,6 +237,25 @@ MainComponent::~MainComponent()
     juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
 }
 
+void MainComponent::applyTheme(int index)
+{
+    UiStyle::selectTheme(index);
+    UiStyle::setupLookAndFeel(appLookAndFeel);
+    static_cast<SettingsWorkspace*>(audioSettingsComponent.get())->showTheme(UiStyle::currentTheme);
+
+    // The pages that are not shown have no parent, so they are refreshed one by one.
+    for (auto* component : std::initializer_list<juce::Component*> { this, audioSettingsComponent.get(),
+                                                                     tracksWorkspace.get(), looperTabComponent.get() })
+    {
+        component->sendLookAndFeelChange();
+        UiStyle::refreshTheme(*component);
+    }
+    for (int i = 0; i < tabs.getNumTabs(); ++i)
+        tabs.setTabBackgroundColour(i, UiStyle::background);
+    if (auto* window = findParentComponentOfClass<juce::ResizableWindow>())
+        window->setBackgroundColour(UiStyle::background);
+}
+
 void MainComponent::selectWorkspace(int tabIndex)
 {
     tabs.setCurrentTabIndex(tabIndex, false);
@@ -261,7 +272,7 @@ juce::File MainComponent::getDataDirectory() const
         return juce::File(option);
 
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile(ProjectInfo::projectName);
+        .getChildFile("NewProject"); // Original app name: keeps existing settings and loops.
 }
 
 juce::File MainComponent::getPersistedStateFile() const
@@ -280,6 +291,9 @@ void MainComponent::loadPersistedState()
             stateFile.copyFileTo(stateFile.getSiblingFile("state-unreadable.xml"));
     }
 
+    if (persistedStateXml != nullptr)
+        applyTheme(UiStyle::getThemeNames().indexOf(persistedStateXml->getStringAttribute("theme")));
+
     restoreTracks();
     restoreLooperState();
 }
@@ -287,6 +301,7 @@ void MainComponent::loadPersistedState()
 void MainComponent::savePersistedState() const
 {
     auto root = std::make_unique<juce::XmlElement>("GUITARFX_STATE");
+    root->setAttribute("theme", UiStyle::getThemeNames()[UiStyle::currentTheme]);
 
     auto audioWrapper = std::make_unique<juce::XmlElement>("AUDIO_DEVICE_STATE");
     if (auto audioState = deviceManager.createStateXml())
@@ -444,8 +459,8 @@ void MainComponent::timerCallback()
     else if (clipTicksLeft > 0)
         --clipTicksLeft;
     masterLabel.setText(clipTicksLeft > 0 ? "CLIP" : "Master", juce::dontSendNotification);
-    masterLabel.setColour(juce::Label::textColourId,
-                          juce::Colour(clipTicksLeft > 0 ? 0xffff5c63 : 0xffaeb9c8));
+    UiStyle::setThemeColour(masterLabel, juce::Label::textColourId,
+                            clipTicksLeft > 0 ? UiStyle::bad : UiStyle::textNormal);
 
     masterMeter = juce::jmax(engine.masterPeak.exchange(0.0f), masterMeter * 0.6f);
     repaint(masterMeterArea);
@@ -533,23 +548,23 @@ void MainComponent::tryRestoreAudioDevice()
 
 void MainComponent::paint(juce::Graphics& g)
 {
-    g.fillAll(juce::Colour(0xff11151b));
+    g.fillAll(UiStyle::background);
     juce::ColourGradient topGradient(
-        juce::Colour(0xff202735), 0.0f, 0.0f,
-        juce::Colour(0xff151a22), static_cast<float>(getWidth()), 72.0f, false);
+        UiStyle::headerFill, 0.0f, 0.0f,
+        UiStyle::sidebar, static_cast<float>(getWidth()), 72.0f, false);
     g.setGradientFill(topGradient);
     g.fillRect(0, 0, getWidth(), 72);
 
-    g.setColour(juce::Colour(0xff2d3745));
+    g.setColour(UiStyle::cardOutline);
     g.fillRect(0, 71, getWidth(), 1);
 
     juce::ColourGradient sideGradient(
-        juce::Colour(0xff1a2029), 0.0f, 72.0f,
-        juce::Colour(0xff151a21), 192.0f, static_cast<float>(getHeight()), false);
+        UiStyle::sidebar, 0.0f, 72.0f,
+        UiStyle::sidebar, 192.0f, static_cast<float>(getHeight()), false);
     g.setGradientFill(sideGradient);
     g.fillRect(0, 72, 192, getHeight() - 72);
 
-    g.setColour(juce::Colour(0xff2a3340));
+    g.setColour(UiStyle::cardOutline);
     g.fillRect(191, 72, 1, getHeight() - 72);
 
     auto statusArea = juce::Rectangle<float>(
@@ -557,19 +572,19 @@ void MainComponent::paint(juce::Graphics& g)
         18.0f,
         310.0f,
         36.0f);
-    g.setColour(juce::Colour(0xff202733));
+    g.setColour(UiStyle::card);
     g.fillRoundedRectangle(statusArea, 18.0f);
-    g.setColour(juce::Colour(0xff3a4655));
+    g.setColour(UiStyle::cardOutline);
     g.drawRoundedRectangle(statusArea.reduced(0.5f), 18.0f, 1.0f);
 
     auto meter = masterMeterArea.toFloat();
-    g.setColour(juce::Colour(0xff10141a));
+    g.setColour(UiStyle::inset);
     g.fillRoundedRectangle(meter, 3.0f);
     const float level = juce::jlimit(0.0f, 1.0f,
         juce::jmap(juce::Decibels::gainToDecibels(masterMeter, -60.0f), -60.0f, 0.0f, 0.0f, 1.0f));
     if (level > 0.0f)
     {
-        g.setColour(juce::Colour(masterMeter > 1.0f ? 0xffe0565b : (masterMeter > 0.7f ? 0xffe8a33d : 0xff65d89b)));
+        g.setColour(masterMeter > 1.0f ? UiStyle::bad : (masterMeter > 0.7f ? UiStyle::warn : UiStyle::good));
         g.fillRoundedRectangle(meter.withWidth(meter.getWidth() * level), 3.0f);
     }
 }

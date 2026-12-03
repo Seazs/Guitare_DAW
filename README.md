@@ -91,7 +91,7 @@ The application saves audio-device settings, tracks (effects and their settings)
 4. Save or re-export the Visual Studio 2022 project.
 5. Open `Builds/VisualStudio2022/NewProject.sln` in Visual Studio.
 6. Select `Debug` or `Release` and the `x64` platform.
-7. Build and run the `NewProject` application.
+7. Build and run the `GuitarFX` application.
 
 The generated Visual Studio project currently contains machine-specific JUCE paths from the original development environment. Re-exporting from Projucer is the recommended way to update them for another machine.
 

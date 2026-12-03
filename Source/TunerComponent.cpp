@@ -1,4 +1,5 @@
 #include "TunerComponent.h"
+#include "UiStyle.h"
 
 void TunerMeter::setCents(int cents)
 {
@@ -10,31 +11,31 @@ void TunerMeter::paint(juce::Graphics& g)
 {
     auto area = getLocalBounds().toFloat().reduced(2.0f);
 
-    g.setColour(juce::Colour(0xff303947));
+    g.setColour(UiStyle::inset);
     g.fillRoundedRectangle(area, 4.0f);
 
-    g.setColour(juce::Colour(0xff744c56));
+    g.setColour(UiStyle::bad.withAlpha(0.45f));
     g.fillRect(area.getX(), area.getY(), area.getWidth() * 0.32f, area.getHeight());
     g.fillRect(area.getRight() - area.getWidth() * 0.32f, area.getY(),
                area.getWidth() * 0.32f, area.getHeight());
 
-    g.setColour(juce::Colour(0xffb89a4a));
+    g.setColour(UiStyle::warn.withAlpha(0.8f));
     g.fillRect(area.getX() + area.getWidth() * 0.32f, area.getY(),
                area.getWidth() * 0.18f, area.getHeight());
     g.fillRect(area.getRight() - area.getWidth() * 0.50f, area.getY(),
                area.getWidth() * 0.18f, area.getHeight());
 
-    g.setColour(juce::Colour(0xff65d89b));
+    g.setColour(UiStyle::good);
     g.fillRoundedRectangle(area.withWidth(area.getWidth() * 0.36f)
                                .withCentre(juce::Point<float>(area.getCentreX(), area.getCentreY())),
                            3.0f);
 
     const float normalised = juce::jlimit(-1.0f, 1.0f, (float) displayedCents / 50.0f);
     const float markerX = area.getX() + area.getWidth() * (0.5f + normalised * 0.5f);
-    g.setColour(juce::Colour(0xfff4f7fa));
+    g.setColour(UiStyle::textBright);
     g.fillRoundedRectangle(markerX - 2.0f, area.getY() - 3.0f, 4.0f, area.getHeight() + 6.0f, 2.0f);
 
-    g.setColour(juce::Colour(0xff11151b));
+    g.setColour(UiStyle::background);
     g.fillRect(area.getCentreX() - 0.5f, area.getY(), 1.0f, area.getHeight());
 }
 
@@ -45,19 +46,19 @@ TunerComponent::TunerComponent()
     noteLabel.setText("-", juce::dontSendNotification);
     noteLabel.setJustificationType(juce::Justification::centred);
     noteLabel.setFont(juce::Font(30.0f, juce::Font::bold));
-    noteLabel.setColour(juce::Label::textColourId, juce::Colours::white);
+    UiStyle::setThemeColour(noteLabel, juce::Label::textColourId, UiStyle::textBright);
     addAndMakeVisible(noteLabel);
 
     centsLabel.setText("-- cents", juce::dontSendNotification);
     centsLabel.setJustificationType(juce::Justification::centred);
     centsLabel.setFont(juce::Font(13.0f));
-    centsLabel.setColour(juce::Label::textColourId, juce::Colour(0xffaeb9c8));
+    UiStyle::setThemeColour(centsLabel, juce::Label::textColourId, UiStyle::textNormal);
     addAndMakeVisible(centsLabel);
 
     statusLabel.setText("Waiting", juce::dontSendNotification);
     statusLabel.setJustificationType(juce::Justification::centred);
     statusLabel.setFont(juce::Font(11.0f));
-    statusLabel.setColour(juce::Label::textColourId, juce::Colour(0xff8e9aaa));
+    UiStyle::setThemeColour(statusLabel, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(statusLabel);
     addAndMakeVisible(meter);
 
@@ -141,7 +142,7 @@ void TunerComponent::updatePitch()
             noteLabel.setText("-", juce::dontSendNotification);
             centsLabel.setText("-- cents", juce::dontSendNotification);
             statusLabel.setText("Waiting", juce::dontSendNotification);
-            noteLabel.setColour(juce::Label::textColourId, juce::Colours::white);
+            UiStyle::setThemeColour(noteLabel, juce::Label::textColourId, UiStyle::textBright);
         }
         return;
     }
@@ -208,23 +209,22 @@ void TunerComponent::updatePitch()
     else
         statusLabel.setText("Sharp", juce::dontSendNotification);
 
-    noteLabel.setColour(juce::Label::textColourId,
-                        std::abs(displayCents) <= 5 ? juce::Colour(0xff65d89b)
-                                                    : juce::Colours::white);
+    UiStyle::setThemeColour(noteLabel, juce::Label::textColourId,
+                            std::abs(displayCents) <= 5 ? UiStyle::good : UiStyle::textBright);
 }
 
 void TunerComponent::paint(juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
     juce::ColourGradient gradient(
-        juce::Colour(0xff252d38), bounds.getX(), bounds.getY(),
-        juce::Colour(0xff1a2029), bounds.getRight(), bounds.getBottom(), false);
+        UiStyle::controlFill, bounds.getX(), bounds.getY(),
+        UiStyle::card, bounds.getRight(), bounds.getBottom(), false);
     g.setGradientFill(gradient);
     g.fillRoundedRectangle(bounds, 12.0f);
-    g.setColour(juce::Colour(0xff3c4858));
+    g.setColour(UiStyle::outline);
     g.drawRoundedRectangle(bounds.reduced(0.5f), 12.0f, 1.0f);
 
-    g.setColour(juce::Colour(0xff8e9aaa));
+    g.setColour(UiStyle::textDim);
     g.setFont(10.0f);
     g.drawText("Tuner", 0, 8, getWidth(), 14,
                juce::Justification::centred, false);

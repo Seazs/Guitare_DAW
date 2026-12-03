@@ -7,9 +7,6 @@ using namespace UiStyle;
 
 namespace
 {
-    const juce::Colour onGreen { 0xff65d89b };
-    const juce::Colour errorRed { 0xffe0565b };
-
     constexpr int rowHeight = 112;
     constexpr int rowGap = 10;
     constexpr float minDb = -60.0f;
@@ -20,7 +17,7 @@ namespace
 
     void drawPower(juce::Graphics& g, juce::Rectangle<float> area, bool on)
     {
-        g.setColour(on ? onGreen : juce::Colour(0xff566273));
+        g.setColour(on ? good : lampOff);
         if (on)
             g.fillEllipse(area);
         else
@@ -66,14 +63,14 @@ public:
         const bool selected = owner.selectedEffect == effect;
         auto area = getLocalBounds().toFloat().reduced(1.0f);
 
-        g.setColour(effect->isEnabled() ? cardLight : juce::Colour(0xff1b222c));
+        g.setColour(effect->isEnabled() ? cardLight : cardOff);
         g.fillRoundedRectangle(area, 8.0f);
-        g.setColour(failed ? errorRed : (selected ? track->colour : outline));
+        g.setColour(failed ? bad : (selected ? track->colour : outline));
         g.drawRoundedRectangle(area, 8.0f, selected || failed ? 2.0f : 1.0f);
 
         drawPower(g, powerArea().withSizeKeepingCentre(11, 11).toFloat(), effect->isEnabled());
 
-        g.setColour(failed ? errorRed : (effect->isEnabled() ? textBright : textDim));
+        g.setColour(failed ? bad : (effect->isEnabled() ? textBright : textDim));
         g.setFont(makeFont(13.0f));
         g.drawText(effect->getName(), getLocalBounds().withTrimmedLeft(28).withTrimmedRight(24),
                    juce::Justification::centredLeft, true);
@@ -213,7 +210,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        g.setColour(juce::Colour(0xff66758a));
+        g.setColour(lampOff);
         for (auto* chip : chips)
         {
             const float y = (float) chip->getBounds().getCentreY();
@@ -300,7 +297,7 @@ public:
         nameLabel.setFont(makeFont(15.0f, true));
         nameLabel.setEditable(false, true);
         nameLabel.setTooltip("Double-click to rename");
-        nameLabel.setColour(juce::Label::textColourId, textBright);
+        UiStyle::setThemeColour(nameLabel, juce::Label::textColourId, UiStyle::textBright);
         nameLabel.onTextChange = [this]
         {
             if (nameLabel.getText().trim().isEmpty())
@@ -320,7 +317,7 @@ public:
 
         setupToggle(muteButton, track->muted, "Mute", juce::Colour(0xffc2833a));
         setupToggle(soloButton, track->solo, "Solo: hear only this track", juce::Colour(0xffb59f2f));
-        setupToggle(looperButton, track->toLooper, "Let the looper record this track", juce::Colour(0xff3b82f6));
+        setupToggle(looperButton, track->toLooper, "Let the looper record this track", juce::Colour(0xff3478e5));
 
         volume.setSliderStyle(juce::Slider::LinearHorizontal);
         volume.setTextBoxStyle(juce::Slider::TextBoxRight, false, 66, 22);
@@ -385,9 +382,9 @@ public:
         const bool selected = owner.selectedTrack == track;
         auto area = getLocalBounds().toFloat().reduced(0.5f);
 
-        g.setColour(selected ? juce::Colour(0xff263040) : card);
+        g.setColour(selected ? cardSelected : card);
         g.fillRoundedRectangle(area, 10.0f);
-        g.setColour(selected ? track->colour.withAlpha(0.7f) : juce::Colour(0xff354252));
+        g.setColour(selected ? track->colour.withAlpha(0.7f) : cardOutline);
         g.drawRoundedRectangle(area, 10.0f, 1.0f);
 
         g.setColour(track->colour.withAlpha(track->active.load() ? 1.0f : 0.35f));
@@ -400,17 +397,17 @@ public:
             g.drawText(juce::String(number), 14, 12, 14, 30, juce::Justification::centred);
         }
 
-        g.setColour(midiTicks > 0 ? onGreen : juce::Colour(0xff313b49));
+        g.setColour(midiTicks > 0 ? good : cardOutline);
         g.fillEllipse(midiLight.toFloat());
 
         auto meter = meterArea.toFloat();
-        g.setColour(juce::Colour(0xff151a21));
+        g.setColour(inset);
         g.fillRoundedRectangle(meter, 3.0f);
         const float level = juce::jlimit(0.0f, 1.0f,
             juce::jmap(juce::Decibels::gainToDecibels(shownPeak, minDb), minDb, 0.0f, 0.0f, 1.0f));
         if (level > 0.0f)
         {
-            g.setColour(shownPeak > 1.0f ? errorRed : (shownPeak > 0.7f ? juce::Colour(0xffe8a33d) : onGreen));
+            g.setColour(shownPeak > 1.0f ? bad : (shownPeak > 0.7f ? warn : good));
             g.fillRoundedRectangle(meter.withWidth(meter.getWidth() * level), 3.0f);
         }
     }
@@ -588,10 +585,10 @@ private:
         const auto& item = items[(size_t) row];
         if (selected && !item.header)
         {
-            g.setColour(juce::Colour(0xff2f82ff).withAlpha(0.5f));
+            g.setColour(accent.withAlpha(0.5f));
             g.fillRoundedRectangle(2.0f, 2.0f, (float) width - 4.0f, (float) height - 4.0f, 5.0f);
         }
-        g.setColour(item.header ? juce::Colour(0xff7fb2ff) : textBright);
+        g.setColour(item.header ? accentText : textBright);
         g.setFont(makeFont(item.header ? 12.0f : 14.0f, item.header));
         g.drawText(item.text, item.header ? 8 : 18, 0, width - 24, height, juce::Justification::centredLeft, true);
     }
@@ -701,10 +698,10 @@ public:
     explicit EffectPanel(TracksWorkspace& w) : owner(w)
     {
         title.setFont(makeFont(15.0f, true));
-        title.setColour(juce::Label::textColourId, textBright);
+        UiStyle::setThemeColour(title, juce::Label::textColourId, UiStyle::textBright);
         addAndMakeVisible(title);
 
-        message.setColour(juce::Label::textColourId, textDim);
+        UiStyle::setThemeColour(message, juce::Label::textColourId, UiStyle::textDim);
         message.setJustificationType(juce::Justification::centredLeft);
         addChildComponent(message);
 
@@ -785,9 +782,9 @@ public:
     void paint(juce::Graphics& g) override
     {
         auto area = getLocalBounds().toFloat().reduced(0.5f);
-        g.setColour(juce::Colour(0xff1b222c));
+        g.setColour(cardOff);
         g.fillRoundedRectangle(area, 10.0f);
-        g.setColour(juce::Colour(0xff354252));
+        g.setColour(cardOutline);
         g.drawRoundedRectangle(area, 10.0f, 1.0f);
     }
 
@@ -835,7 +832,7 @@ private:
         auto* p = &parameter;
         control->parameter = p;
         control->label.setText(p->name, juce::dontSendNotification);
-        control->label.setColour(juce::Label::textColourId, textDim);
+        UiStyle::setThemeColour(control->label, juce::Label::textColourId, UiStyle::textDim);
         control->label.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(control->label);
 
@@ -882,17 +879,17 @@ TracksWorkspace::TracksWorkspace(TrackEngine& e, VSTPluginManager& m, const juce
 {
     titleLabel.setText("Tracks", juce::dontSendNotification);
     titleLabel.setFont(makeFont(22.0f, true));
-    titleLabel.setColour(juce::Label::textColourId, textBright);
+    UiStyle::setThemeColour(titleLabel, juce::Label::textColourId, UiStyle::textBright);
     addAndMakeVisible(titleLabel);
 
     hintLabel.setText("Keys 1-9: switch sound", juce::dontSendNotification);
     hintLabel.setFont(makeFont(12.0f));
-    hintLabel.setColour(juce::Label::textColourId, textDim);
+    UiStyle::setThemeColour(hintLabel, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(hintLabel);
 
     addTrackButton.setButtonText("+ Track");
-    addTrackButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2f6fd0));
-    addTrackButton.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
+    UiStyle::setThemeColour(addTrackButton, juce::TextButton::buttonColourId, UiStyle::primaryButton);
+    UiStyle::setThemeColour(addTrackButton, juce::TextButton::textColourOffId, UiStyle::onAccent);
     addTrackButton.onClick = [this] { showAddTrackMenu(); };
     addAndMakeVisible(addTrackButton);
 
@@ -992,7 +989,7 @@ void TracksWorkspace::timerCallback()
         engine.cancelMidiLearn();
 
     const auto last = engine.getLastMidiText();
-    hintLabel.setColour(juce::Label::textColourId, engine.isLearningMidi() ? juce::Colour(0xffe8a33d) : textDim);
+    hintLabel.setColour(juce::Label::textColourId, engine.isLearningMidi() ? warn : textDim);
     hintLabel.setText(engine.isLearningMidi()
                           ? juce::String("MIDI learn: move a knob or press a pad now (20 s)")
                           : "Keys 1-9: switch sound" + (last.isEmpty() ? juce::String() : "   |   Last MIDI: " + last),
