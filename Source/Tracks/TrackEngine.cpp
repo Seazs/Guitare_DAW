@@ -362,9 +362,19 @@ void TrackEngine::collectMidi()
 
 void TrackEngine::startMidiLearn(const TrackPtr& track, const EffectPtr& effect, const juce::String& key)
 {
+    cancelMidiLearn();
     learnTrack = track;
     learnEffect = effect;
     learnKey = key;
+    learnStartMs = juce::Time::getMillisecondCounter();
+}
+
+void TrackEngine::startLooperMidiLearn(const juce::String& key)
+{
+    cancelMidiLearn();
+    learnLooper = true;
+    learnKey = key;
+    learnStartMs = juce::Time::getMillisecondCounter();
 }
 
 // Returns true if the message is for this binding.
@@ -410,7 +420,9 @@ void TrackEngine::handleControlMessage(const juce::MidiMessage& m)
         binding.number = m.isNoteOn() ? m.getNoteNumber() : m.getControllerNumber();
         binding.lastValue = 127;        // the learning press itself does nothing
 
-        if (auto effect = learnEffect.lock())
+        if (learnLooper)
+            looperBindings.set(binding);
+        else if (auto effect = learnEffect.lock())
             effect->midiBindings.set(binding);
         else if (auto track = learnTrack.lock())
             track->midiBindings.set(binding);
@@ -419,6 +431,14 @@ void TrackEngine::handleControlMessage(const juce::MidiMessage& m)
         if (onMidiLearned)
             onMidiLearned();
         return;
+    }
+
+    for (auto& binding : looperBindings.list)
+    {
+        float value = 0.0f;
+        bool pressed = false;
+        if (applyBinding(binding, m, value, pressed) && pressed && onLooperMidi)
+            onLooperMidi(binding.key);
     }
 
     for (size_t i = 0; i < tracks.size(); ++i)
@@ -486,6 +506,13 @@ void TrackEngine::timerCallback()
         scope.forEach([this, &events](int i) { events.push_back(controlMidi.events[(size_t) i]); });
         for (const auto& event : events)
             handleControlMessage(juce::MidiMessage(event.data, event.size));
+    }
+
+    if (learnKey.isNotEmpty() && juce::Time::getMillisecondCounter() - learnStartMs > 20000)
+    {
+        cancelMidiLearn();
+        if (onMidiLearned)
+            onMidiLearned();
     }
 
     retiredGraphs.erase(std::remove_if(retiredGraphs.begin(), retiredGraphs.end(),
@@ -684,6 +711,7 @@ std::unique_ptr<juce::XmlElement> TrackEngine::createStateXml() const
     for (const auto& track : tracks)
         xml->addChildElement(createTrackXml(*track).release());
 
+    looperBindings.writeTo(*xml->createNewChildElement("LOOPER_MIDI"));
     return xml;
 }
 
@@ -693,6 +721,9 @@ void TrackEngine::restoreStateFromXml(const juce::XmlElement& xml)
 
     for (auto* child : xml.getChildWithTagNameIterator("TRACK"))
         addTrackFromXml(*child);
+
+    if (auto* looperXml = xml.getChildByName("LOOPER_MIDI"))
+        looperBindings.readFrom(*looperXml);
 }
 
 // Before tracks existed there was one VST chain. Instruments get their own track

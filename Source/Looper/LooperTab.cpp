@@ -1,13 +1,97 @@
 #include "LooperTab.h"
 #include "../UiStyle.h"
+#include "../Tracks/TrackEngine.h"
 
 namespace
 {
     constexpr float trimThreshold = 0.0125f;
     constexpr int laneHeight = 156;
     constexpr int laneSpacing = 10;
-    constexpr int toolbarHeight = 92;
+    constexpr int toolbarHeight = 112;
+    constexpr double reservedFirstLoopSeconds = 90.0;
 }
+
+// The loop position as a ring: the looper's state at a glance.
+class LooperTabComponent::LoopClock : public juce::Component, private juce::Timer
+{
+public:
+    explicit LoopClock(LooperTabComponent& ownerIn) : owner(ownerIn)
+    {
+        setInterceptsMouseClicks(false, false);
+        startTimerHz(30);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto mode = static_cast<TransportMode>(owner.transportMode.load());
+        const bool recording = owner.recordingTrackIndex.load() >= 0;
+        const bool armed = owner.armedTrackIndex.load() >= 0;
+        const int loopLength = owner.masterLoopLengthSamples.load();
+        const double rate = juce::jmax(1.0, owner.currentSampleRate);
+
+        auto area = getLocalBounds().toFloat().reduced(4.0f);
+        const float size = juce::jmin(area.getWidth(), area.getHeight());
+        auto ring = area.withSizeKeepingCentre(size, size);
+        const float thickness = juce::jmax(4.0f, size * 0.09f);
+        const auto colour = recording ? UiStyle::bad
+                          : armed ? UiStyle::warn
+                          : mode == TransportMode::Playing ? UiStyle::accent : UiStyle::lampOff;
+
+        juce::Path track;
+        track.addCentredArc(ring.getCentreX(), ring.getCentreY(), size * 0.5f - thickness, size * 0.5f - thickness,
+                            0.0f, 0.0f, juce::MathConstants<float>::twoPi, true);
+        g.setColour(UiStyle::inset);
+        g.strokePath(track, juce::PathStrokeType(thickness));
+
+        float progress = 0.0f;
+        juce::String big, small;
+        if (mode == TransportMode::FirstRecording)
+        {
+            const double seconds = owner.tracks[0].recordPosition / rate;
+            progress = (float) std::fmod(seconds / 4.0, 1.0);
+            big = juce::String(seconds, 1);
+            small = "rec";
+        }
+        else if (loopLength > 0)
+        {
+            const int position = owner.masterTimelinePosition.load();
+            progress = mode == TransportMode::Playing ? (float) position / (float) loopLength : 0.0f;
+            big = juce::String((mode == TransportMode::Playing ? position : loopLength) / rate, 1);
+            small = recording ? "rec" : armed ? "armed" : mode == TransportMode::Playing ? "play" : "stopped";
+        }
+        else
+        {
+            big = "-";
+            small = "empty";
+        }
+
+        if (progress > 0.0f)
+        {
+            juce::Path arc;
+            arc.addCentredArc(ring.getCentreX(), ring.getCentreY(), size * 0.5f - thickness, size * 0.5f - thickness,
+                              0.0f, 0.0f, juce::MathConstants<float>::twoPi * progress, true);
+            g.setColour(colour);
+            g.strokePath(arc, juce::PathStrokeType(thickness, juce::PathStrokeType::curved,
+                                                   juce::PathStrokeType::rounded));
+        }
+
+        g.setColour(UiStyle::textBright);
+        g.setFont(UiStyle::makeFont(size * 0.26f, true));
+        g.drawText(big, ring.withTrimmedBottom(size * 0.16f), juce::Justification::centred);
+        g.setColour(colour == UiStyle::lampOff ? UiStyle::textDim : colour);
+        g.setFont(UiStyle::makeFont(juce::jmax(11.0f, size * 0.14f)));
+        g.drawText(small, ring.withTrimmedTop(size * 0.42f), juce::Justification::centred);
+    }
+
+private:
+    void timerCallback() override
+    {
+        if (isShowing())
+            repaint();
+    }
+
+    LooperTabComponent& owner;
+};
 
 class LooperTabComponent::LaneComponent : public juce::Component
 {
@@ -46,7 +130,12 @@ public:
         {
             owner.pendingLaneClearCommands[laneIndex].fetch_add(1);
         };
+        clearButton.setTooltip("Delete the recording and keep the lane");
         addAndMakeVisible(clearButton);
+
+        removeButton.setTooltip("Remove this lane");
+        removeButton.onClick = [this] { owner.askRemoveTrack(laneIndex); };
+        addAndMakeVisible(removeButton);
 
         muteButton.onClick = [this]
         {
@@ -68,9 +157,14 @@ public:
 
         const bool ready = track.ready.load();
         levelSlider.setEnabled(true);
-        autoTrimButton.setEnabled(ready);
+        const bool isFirstLoop = laneIndex == owner.masterTrackIndex.load();
+        autoTrimButton.setEnabled(ready && isFirstLoop);
+        autoTrimButton.setTooltip(isFirstLoop || !ready
+            ? "Cut the silence at both ends"
+            : "Only the first loop can be trimmed: trimming a layer would move it out of time");
         clearButton.setEnabled(ready || track.recording.load());
         muteButton.setEnabled(ready);
+        removeButton.setEnabled(owner.currentTrackCount > 1 && owner.recordingTrackIndex.load() < 0);
         repaint();
     }
 
@@ -181,7 +275,9 @@ public:
         waveformArea = area.reduced(8, 4);
 
         titleLabel.setBounds(top.removeFromLeft(74));
-        clearButton.setBounds(top.removeFromRight(76));
+        removeButton.setBounds(top.removeFromRight(76));
+        top.removeFromRight(6);
+        clearButton.setBounds(top.removeFromRight(64));
         top.removeFromRight(6);
         autoTrimButton.setBounds(top.removeFromRight(92));
         top.removeFromRight(12);
@@ -321,7 +417,7 @@ private:
         g.fillRect(startHandle.getCentreX() - 1.0f, startHandle.getY() + 4.0f, 2.0f, startHandle.getHeight() - 8.0f);
         g.fillRect(endHandle.getCentreX() - 1.0f, endHandle.getY() + 4.0f, 2.0f, endHandle.getHeight() - 8.0f);
 
-        g.setFont(juce::Font(11.0f, juce::Font::bold));
+        g.setFont(UiStyle::makeFont(11.0f, true));
         g.setColour(UiStyle::textBright);
         g.drawText("in", juce::Rectangle<int>(juce::roundToInt(trimStartX) + 5, waveformBounds.getY() - 2, 18, 14), juce::Justification::centredLeft);
         g.drawText("out", juce::Rectangle<int>(juce::roundToInt(trimEndX) - 23, waveformBounds.getY() - 2, 24, 14), juce::Justification::centredRight);
@@ -383,8 +479,9 @@ private:
     juce::Label statusLabel;
     juce::Slider levelSlider;
     juce::TextButton muteButton { "M" };
-    juce::TextButton autoTrimButton { "Auto Trim" };
-    juce::TextButton clearButton { "Delete" };
+    juce::TextButton autoTrimButton { "Trim" };
+    juce::TextButton clearButton { "Clear" };
+    juce::TextButton removeButton { "Remove" };
     
 };
 
@@ -401,23 +498,30 @@ LooperTabComponent::LooperTabComponent()
     UiStyle::setThemeColour(transportLabel, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(transportLabel);
 
-    recordArmButton.onClick = [this]
-    {
-        pendingSpaceCommands.fetch_add(1);
-    };
+    loopClock = std::make_unique<LoopClock>(*this);
+    addAndMakeVisible(*loopClock);
+
+    recordArmButton.setTooltip("Space");
+    UiStyle::setThemeColour(recordArmButton, juce::TextButton::buttonColourId, UiStyle::primaryButton);
+    UiStyle::setThemeColour(recordArmButton, juce::TextButton::textColourOffId, UiStyle::onAccent);
+    recordArmButton.onClick = [this] { pressRecord(); };
     addAndMakeVisible(recordArmButton);
 
-    stopButton.onClick = [this]
-    {
-        pendingStopCommands.fetch_add(1);
-    };
+    stopButton.setTooltip("Esc");
+    stopButton.onClick = [this] { pendingStopCommands.fetch_add(1); };
     addAndMakeVisible(stopButton);
 
-    clearButton.onClick = [this]
-    {
-        pendingClearCommands.fetch_add(1);
-    };
+    undoButton.setTooltip("Delete the last layer you recorded (Ctrl+Z)");
+    undoButton.onClick = [this] { undoLastLayer(); };
+    addAndMakeVisible(undoButton);
+
+    clearButton.setTooltip("Delete every recording (Delete)");
+    clearButton.onClick = [this] { askClearAll(); };
     addAndMakeVisible(clearButton);
+
+    midiButton.setTooltip("Control the looper from a MIDI pad, key or footswitch");
+    midiButton.onClick = [this] { showMidiMenu(); };
+    addAndMakeVisible(midiButton);
 
     autoTrimCapturedToggle.setToggleState(true, juce::dontSendNotification);
     autoTrimCapturedToggle.onClick = [this]
@@ -742,6 +846,7 @@ bool LooperTabComponent::saveLoopSet(const juce::File& directory)
             trackXml->setAttribute("muted", track.muted.load());
             trackXml->setAttribute("trimStart", track.trimStartPercent.load());
             trackXml->setAttribute("trimEnd", track.trimEndPercent.load());
+            trackXml->setAttribute("latencyMs", 1000.0 * track.latencyOffset.load() / currentSampleRate);
             stateXml->addChildElement(trackXml.release());
 
             if (sampleCount > 0 && track.buffer.getNumChannels() > 0)
@@ -794,6 +899,7 @@ bool LooperTabComponent::loadLoopSet(const juce::File& directory)
     std::array<float, maxTracks> trimStarts {};
     std::array<float, maxTracks> trimEnds {};
     std::array<bool, maxTracks> muted {};
+    std::array<int, maxTracks> latencies {};
 
     for (auto* trackXml = stateXml->getFirstChildElement(); trackXml != nullptr; trackXml = trackXml->getNextElement())
     {
@@ -815,6 +921,7 @@ bool LooperTabComponent::loadLoopSet(const juce::File& directory)
         trimStarts[laneIndex] = static_cast<float>(trackXml->getDoubleAttribute("trimStart", 0.0));
         trimEnds[laneIndex] = static_cast<float>(trackXml->getDoubleAttribute("trimEnd", 0.0));
         muted[laneIndex] = trackXml->getBoolAttribute("muted", false);
+        latencies[laneIndex] = juce::roundToInt(trackXml->getDoubleAttribute("latencyMs", 0.0) * currentSampleRate / 1000.0);
     }
 
     setTrackCount(desiredTrackCount);
@@ -839,6 +946,7 @@ bool LooperTabComponent::loadLoopSet(const juce::File& directory)
             track.trimEndPercent.store(juce::jlimit(0.0f, 99.0f, trimEnds[laneIndex]));
             track.level.store(juce::jlimit(0.0f, 2.0f, levels[laneIndex]));
             track.muted.store(muted[laneIndex]);
+            track.latencyOffset.store(juce::jlimit(0, juce::jmax(0, sampleCounts[laneIndex] - 1), latencies[laneIndex]));
             track.ready.store(true);
         }
     }
@@ -846,6 +954,7 @@ bool LooperTabComponent::loadLoopSet(const juce::File& directory)
     transportMode.store(static_cast<int>(TransportMode::Stopped));
     recordingTrackIndex.store(-1);
     armedTrackIndex.store(-1);
+    lastLayerIndex.store(-1);
     recalculateMasterLoop();
     refreshLaneUi();
     autosaveHasBeenInitialized = true;
@@ -934,7 +1043,13 @@ bool LooperTabComponent::handleKeyPress(const juce::KeyPress& key)
 {
     if (key == juce::KeyPress::spaceKey)
     {
-        pendingSpaceCommands.fetch_add(1);
+        pressRecord();
+        return true;
+    }
+
+    if (key == juce::KeyPress('z', juce::ModifierKeys::ctrlModifier, 0) && isShowing())
+    {
+        undoLastLayer();
         return true;
     }
 
@@ -944,9 +1059,9 @@ bool LooperTabComponent::handleKeyPress(const juce::KeyPress& key)
         return true;
     }
 
-    if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey)
+    if ((key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey) && isShowing())
     {
-        pendingClearCommands.fetch_add(1);
+        askClearAll();
         return true;
     }
 
@@ -963,33 +1078,48 @@ void LooperTabComponent::resized()
 {
     auto area = getLocalBounds().reduced(8, 4);
     auto header = area.removeFromTop(42);
-    AddLaneButton.setBounds(header.removeFromRight(110).reduced(0, 4));
+    AddLaneButton.setBounds(header.removeFromRight(96).reduced(0, 4));
+    header.removeFromRight(8);
+    midiButton.setBounds(header.removeFromRight(72).reduced(0, 4));
     headerLabel.setBounds(header.removeFromLeft(100));
     transportLabel.setBounds(header);
     area.removeFromTop(4);
 
-    toolbarArea = area.removeFromTop(toolbarHeight);
-    auto toolbar = toolbarArea.reduced(14, 10);
+    // Narrow window: the switches get a row of their own.
+    const bool roomy = area.getWidth() >= 1000;
+    toolbarArea = area.removeFromTop(toolbarHeight + (roomy ? 0 : 38));
+    auto toolbar = toolbarArea.reduced(12, 10);
+    loopClock->setBounds(toolbar.removeFromLeft(toolbar.getHeight()));
+    toolbar.removeFromLeft(14);
+
     const auto place = [](juce::Rectangle<int>& row, juce::Component& component, int width)
     {
         component.setBounds(row.removeFromLeft(width));
         row.removeFromLeft(8);
     };
 
-    auto transportRow = toolbar.removeFromTop(32);
-    place(transportRow, recordArmButton, 146);
-    place(transportRow, stopButton, 84);
-    place(transportRow, clearButton, 112);
-    place(transportRow, autoTrimCapturedToggle, 146);
-    place(transportRow, seamAuditionToggle, 118);
-    place(transportRow, seamPreviewLengthBox, 80);
+    auto transportRow = toolbar.removeFromTop(40);
+    place(transportRow, recordArmButton, 124);
+    place(transportRow, stopButton, 76);
+    place(transportRow, undoButton, 96);
+    place(transportRow, clearButton, 86);
+    transportRow.removeFromLeft(8);
+    auto switchRow = roomy ? transportRow : juce::Rectangle<int>();
+    if (!roomy)
+    {
+        toolbar.removeFromTop(8);
+        switchRow = toolbar.removeFromTop(30);
+    }
+    place(switchRow, autoTrimCapturedToggle, 160);
+    place(switchRow, seamAuditionToggle, 124);
+    seamPreviewLengthBox.setBounds(switchRow.removeFromLeft(84).reduced(0, roomy ? 5 : 1));
 
-    toolbar.removeFromTop(8);
-    auto fileRow = toolbar.removeFromTop(32);
-    place(fileRow, saveLoopButton, 118);
-    place(fileRow, loadLoopButton, 118);
-    place(fileRow, loadAutosaveButton, 118);
-    place(fileRow, chooseLoopDirectoryButton, 118);
+    toolbar.removeFromTop(10);
+    auto fileRow = toolbar.removeFromTop(30);
+    place(fileRow, saveLoopButton, 100);
+    place(fileRow, loadLoopButton, 100);
+    place(fileRow, loadAutosaveButton, 116);
+    place(fileRow, chooseLoopDirectoryButton, 110);
     loopDirectoryLabel.setBounds(fileRow);
 
     area.removeFromTop(10);
@@ -1019,7 +1149,196 @@ void LooperTabComponent::timerCallback()
         seamAuditionEnabled.store(false);
         seamAuditionToggle.setToggleState(false, juce::dontSendNotification);
     }
-    transportLabel.setText(getTransportStatusText(), juce::dontSendNotification);
+    recordArmButton.setButtonText(getRecordButtonText());
+    undoButton.setEnabled(lastLayerIndex.load() >= 0 || recordingTrackIndex.load() > 0);
+    clearButton.setEnabled(getTrackCountReady() > 0 || recordingTrackIndex.load() >= 0);
+
+    const bool learning = engine != nullptr && engine->isLearningLooperMidi();
+    const bool clearPending = midiClearPressedAt != 0 && juce::Time::getMillisecondCounter() - midiClearPressedAt < 2000;
+    UiStyle::setThemeColour(transportLabel, juce::Label::textColourId,
+                            learning || clearPending ? UiStyle::warn : UiStyle::textDim);
+    transportLabel.setText(learning ? juce::String("MIDI learn: press a pad, key or footswitch now (20 s)")
+                         : clearPending ? juce::String("Press again to clear every lane")
+                         : getTransportStatusText(),
+                           juce::dontSendNotification);
+}
+
+juce::String LooperTabComponent::getRecordButtonText() const
+{
+    const auto mode = static_cast<TransportMode>(transportMode.load());
+    if (mode == TransportMode::FirstRecording)
+        return "Finish loop";
+    if (mode == TransportMode::Stopped)
+        return getTrackCountReady() == 0 ? "Record" : "Play";
+    if (recordingTrackIndex.load() >= 0 || armedTrackIndex.load() >= 0)
+        return "Recording...";
+    return "Add layer";
+}
+
+void LooperTabComponent::setEngine(TrackEngine* engineToUse)
+{
+    engine = engineToUse;
+}
+
+// Message thread. Memory for the coming recording is reserved here, so the audio
+// thread does not have to allocate while it records.
+void LooperTabComponent::prepareRecordingMemory()
+{
+    const juce::ScopedLock lock(trackBufferLock);
+    if (recordingTrackIndex.load() >= 0)
+        return;
+
+    int lane = -1, samples = 0;
+    if (getTrackCountReady() == 0)
+    {
+        lane = 0;
+        samples = (int) (reservedFirstLoopSeconds * currentSampleRate);
+    }
+    else if (masterLoopLengthSamples.load() > 0)
+    {
+        lane = getNextFreeTrackIndex();
+        samples = masterLoopLengthSamples.load();
+    }
+
+    if (lane < 0 || samples <= 0)
+        return;
+
+    auto& track = tracks[lane];
+    if (track.ready.load() || track.recording.load())
+        return;
+
+    if (track.buffer.getNumChannels() != currentChannelCount || track.buffer.getNumSamples() < samples)
+        track.buffer.setSize(currentChannelCount, samples, false, false, true);
+}
+
+void LooperTabComponent::pressRecord()
+{
+    prepareRecordingMemory();
+    pendingSpaceCommands.fetch_add(1);
+}
+
+void LooperTabComponent::undoLastLayer()
+{
+    const int recording = recordingTrackIndex.load();
+    if (recording > 0)
+    {
+        pendingLaneClearCommands[recording].fetch_add(1);
+        return;
+    }
+
+    const int lane = lastLayerIndex.exchange(-1);
+    if (lane >= 0 && lane < currentTrackCount)
+        pendingLaneClearCommands[lane].fetch_add(1);
+}
+
+void LooperTabComponent::askClearAll()
+{
+    if (clearDialogOpen)
+        return;
+
+    if (getTrackCountReady() == 0)
+    {
+        pendingClearCommands.fetch_add(1);
+        return;
+    }
+
+    clearDialogOpen = true;
+    juce::Component::SafePointer<LooperTabComponent> safeThis(this);
+    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::WarningIcon, "Clear all lanes",
+        "Delete every recording in the looper? The autosave keeps the last saved copy.",
+        "Clear all", "Cancel", this,
+        juce::ModalCallbackFunction::create([safeThis](int result)
+        {
+            if (safeThis == nullptr)
+                return;
+            safeThis->clearDialogOpen = false;
+            if (result != 0)
+                safeThis->pendingClearCommands.fetch_add(1);
+        }));
+}
+
+void LooperTabComponent::handleMidiAction(const juce::String& key)
+{
+    if (key == "record")
+        pressRecord();
+    else if (key == "stop")
+        pendingStopCommands.fetch_add(1);
+    else if (key == "undo")
+        undoLastLayer();
+    else if (key == "clear")
+    {
+        // A footswitch cannot answer a dialog, so clearing takes two presses.
+        const auto now = juce::Time::getMillisecondCounter();
+        if (midiClearPressedAt != 0 && now - midiClearPressedAt < 2000)
+        {
+            midiClearPressedAt = 0;
+            pendingClearCommands.fetch_add(1);
+        }
+        else
+        {
+            midiClearPressedAt = now;
+        }
+    }
+    else if (key.startsWith("mute"))
+    {
+        const int lane = key.substring(4).getIntValue() - 1;
+        if (lane >= 0 && lane < currentTrackCount)
+        {
+            tracks[lane].muted.store(!tracks[lane].muted.load());
+            refreshLaneUi();
+        }
+    }
+}
+
+void LooperTabComponent::showMidiMenu()
+{
+    if (engine == nullptr)
+        return;
+
+    struct Action { const char* key; const char* name; };
+    static const Action actions[] = { { "record", "Record / play / add layer" }, { "stop", "Stop" },
+                                      { "undo", "Undo layer" }, { "clear", "Clear all (press twice)" } };
+
+    const auto text = [this](const juce::String& key, const juce::String& name)
+    {
+        const auto* binding = engine->looperBindings.find(key);
+        return binding == nullptr ? name : name + "  (" + binding->describe() + ")";
+    };
+
+    juce::PopupMenu menu, muteMenu, removeMenu;
+    menu.addSectionHeader("Choose a control, then press a pad");
+    for (int i = 0; i < 4; ++i)
+        menu.addItem(i + 1, text(actions[i].key, actions[i].name));
+    for (int lane = 1; lane <= maxTracks; ++lane)
+        muteMenu.addItem(100 + lane, text("mute" + juce::String(lane), "Lane " + juce::String(lane)));
+    menu.addSubMenu("Mute or unmute a lane", muteMenu);
+
+    juce::StringArray bound;
+    for (const auto& binding : engine->looperBindings.list)
+        bound.add(binding.key);
+    for (int i = 0; i < bound.size(); ++i)
+        removeMenu.addItem(200 + i, bound[i] + "  (" + engine->looperBindings.find(bound[i])->describe() + ")");
+    menu.addSeparator();
+    menu.addSubMenu("Remove a link", removeMenu, !bound.isEmpty());
+    if (engine->isLearningLooperMidi())
+        menu.addItem(300, "Cancel MIDI learn");
+
+    juce::Component::SafePointer<LooperTabComponent> safeThis(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&midiButton),
+        [safeThis, bound](int result)
+        {
+            if (safeThis == nullptr || safeThis->engine == nullptr || result == 0)
+                return;
+            auto& e = *safeThis->engine;
+            if (result >= 1 && result <= 4)
+                e.startLooperMidiLearn(actions[result - 1].key);
+            else if (result > 100 && result <= 100 + maxTracks)
+                e.startLooperMidiLearn("mute" + juce::String(result - 100));
+            else if (result >= 200 && result < 200 + bound.size())
+                e.looperBindings.remove(bound[result - 200]);
+            else if (result == 300)
+                e.cancelMidiLearn();
+        });
 }
 
 void LooperTabComponent::handlePendingCommands()
@@ -1119,13 +1438,14 @@ void LooperTabComponent::beginRecordingTrack(int trackIndex, int targetLengthSam
 
     {
         const juce::ScopedLock lock(trackBufferLock);
-        track.buffer.clear();
         track.recordPosition = 0;
         track.playbackPosition = 0;
         track.recordedSamples.store(0);
         track.recording.store(true);
         track.ready.store(false);
         track.muted.store(false);
+        // A layer is played against the loop, so it arrives late by the round trip of the sound card.
+        track.latencyOffset.store(firstRecording ? 0 : roundTripLatency.load() % juce::jmax(1, targetLengthSamples));
     }
 
     recordingTrackIndex.store(trackIndex);
@@ -1147,8 +1467,12 @@ void LooperTabComponent::finalizeRecordingTrack(int trackIndex)
     track.recordedSamples.store(capturedSamples);
     track.playbackPosition = 0;
 
-    if (autoTrimCapturedEnabled.load())
+    // Only the first loop: trimming a layer would move it out of time with the loop.
+    const bool firstLoop = trackIndex == masterTrackIndex.load() || masterTrackIndex.load() < 0;
+    if (autoTrimCapturedEnabled.load() && firstLoop)
         autoTrimTrack(trackIndex);
+    if (capturedSamples > 0 && !firstLoop)
+        lastLayerIndex.store(trackIndex);
 
     if (trackIndex == masterTrackIndex.load())
     {
@@ -1203,8 +1527,9 @@ void LooperTabComponent::clearTrack(int trackIndex)
     const bool wasMaster = (masterTrackIndex.load() == trackIndex);
     autosaveHasBeenInitialized = autosaveHasBeenInitialized || track.recordedSamples.load() > 0;
 
-    track.buffer.setSize(0, 0);
+    // The buffer keeps its memory: this can run on the audio thread, which must not free it.
     track.recordedSamples.store(0);
+    track.latencyOffset.store(0);
     track.trimStartPercent.store(0.0f);
     track.trimEndPercent.store(0.0f);
     track.ready.store(false);
@@ -1216,6 +1541,9 @@ void LooperTabComponent::clearTrack(int trackIndex)
     if (recordingTrackIndex.load() == trackIndex)
         recordingTrackIndex.store(-1);
 
+    if (lastLayerIndex.load() == trackIndex)
+        lastLayerIndex.store(-1);
+
     if (armedTrackIndex.load() == trackIndex)
         armedTrackIndex.store(-1);
 
@@ -1224,6 +1552,86 @@ void LooperTabComponent::clearTrack(int trackIndex)
 
     if (getTrackCountReady() == 0)
         transportMode.store(static_cast<int>(TransportMode::Stopped));
+}
+
+void LooperTabComponent::askRemoveTrack(int trackIndex)
+{
+    if (trackIndex < 0 || trackIndex >= currentTrackCount)
+        return;
+
+    if (!tracks[trackIndex].ready.load())
+    {
+        removeTrack(trackIndex);
+        return;
+    }
+
+    juce::Component::SafePointer<LooperTabComponent> safeThis(this);
+    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, "Remove lane",
+        "Remove lane " + juce::String(trackIndex + 1) + " and its recording?", "Remove", "Cancel", this,
+        juce::ModalCallbackFunction::create([safeThis, trackIndex](int result)
+        {
+            if (result != 0 && safeThis != nullptr)
+                safeThis->removeTrack(trackIndex);
+        }));
+}
+
+// Message thread. The lanes below move up by one.
+void LooperTabComponent::removeTrack(int trackIndex)
+{
+    juce::AudioBuffer<float> removedAudio;  // freed after the locks are released
+
+    {
+        const juce::ScopedLock processGuard(processLock);
+        const juce::ScopedLock bufferGuard(trackBufferLock);
+
+        if (trackIndex < 0 || trackIndex >= currentTrackCount || currentTrackCount <= 1
+            || recordingTrackIndex.load() >= 0)
+            return;
+
+        std::swap(removedAudio, tracks[trackIndex].buffer);
+        clearTrack(trackIndex);
+
+        for (int i = trackIndex; i + 1 < currentTrackCount; ++i)
+        {
+            auto& to = tracks[i];
+            auto& from = tracks[i + 1];
+            std::swap(to.buffer, from.buffer);
+            to.recordedSamples.store(from.recordedSamples.load());
+            to.trimStartPercent.store(from.trimStartPercent.load());
+            to.trimEndPercent.store(from.trimEndPercent.load());
+            to.level.store(from.level.load());
+            to.ready.store(from.ready.load());
+            to.recording.store(from.recording.load());
+            to.muted.store(from.muted.load());
+            to.latencyOffset.store(from.latencyOffset.load());
+            to.recordPosition = from.recordPosition;
+            to.playbackPosition = from.playbackPosition;
+            pendingLaneClearCommands[i].store(pendingLaneClearCommands[i + 1].load());
+        }
+
+        auto& last = tracks[currentTrackCount - 1];
+        last.recordedSamples.store(0);
+        last.trimStartPercent.store(0.0f);
+        last.trimEndPercent.store(0.0f);
+        last.level.store(1.0f);
+        last.ready.store(false);
+        last.recording.store(false);
+        last.muted.store(false);
+        last.latencyOffset.store(0);
+        last.recordPosition = 0;
+        last.playbackPosition = 0;
+        pendingLaneClearCommands[currentTrackCount - 1].store(0);
+
+        for (auto* index : { &armedTrackIndex, &masterTrackIndex, &lastLayerIndex })
+            if (index->load() > trackIndex)
+                index->store(index->load() - 1);
+        if (getTrackCountReady() == 0)
+            armedTrackIndex.store(-1);
+
+        --currentTrackCount;
+    }
+
+    setTrackCount(currentTrackCount);
 }
 
 void LooperTabComponent::recalculateMasterLoop()
@@ -1362,32 +1770,24 @@ juce::String LooperTabComponent::getTransportStatusText() const
     const auto mode = static_cast<TransportMode>(transportMode.load());
     const int readyTracks = getTrackCountReady();
     const int loopSamples = masterLoopLengthSamples.load();
-    const double loopSeconds = loopSamples > 0 ? static_cast<double>(loopSamples) / currentSampleRate : 0.0;
 
-    juce::String status = "Mode: ";
+    juce::String status = mode == TransportMode::Playing ? "Playing"
+                        : mode == TransportMode::FirstRecording ? "Recording the first loop" : "Stopped";
 
-    switch (mode)
-    {
-        case TransportMode::Stopped: status += "stopped"; break;
-        case TransportMode::Playing: status += "playing"; break;
-        case TransportMode::FirstRecording: status += "recording first loop"; break;
-    }
-
-    status += " | Ready lanes: " + juce::String(readyTracks);
-
+    if (readyTracks > 0)
+        status << ", " << readyTracks << (readyTracks == 1 ? " lane" : " lanes");
     if (loopSamples > 0)
-        status += " | Master loop: " + juce::String(loopSeconds, 2) + " s";
-
+        status << ", loop " << juce::String(loopSamples / currentSampleRate, 2) << " s";
+    if (recordingTrackIndex.load() > 0)
+        status << ", recording lane " << (recordingTrackIndex.load() + 1);
+    else if (armedTrackIndex.load() >= 0)
+        status << ", lane " << (armedTrackIndex.load() + 1) << " records at the loop start";
     if (seamAuditionEnabled.load())
-        status += " | Auditioning seam";
+        status << ", playing the loop point";
+    if (readyTracks == 0 && mode == TransportMode::Stopped)
+        status = "Press Space or Record to start a loop";
 
-    if (armedTrackIndex.load() >= 0)
-        status += " | armed lane " + juce::String(armedTrackIndex.load() + 1);
-
-    if (recordingTrackIndex.load() >= 0)
-        status += " | recording lane " + juce::String(recordingTrackIndex.load() + 1);
-
-    return status + " | Space: record/arm, Esc: stop, Del: clear";
+    return status;
 }
 
 int LooperTabComponent::getTrimStartSamples(const TrackState& track) const
@@ -1431,7 +1831,9 @@ void LooperTabComponent::ensureRecordingCapacity(TrackState& track, int required
     if (targetSamples <= track.buffer.getNumSamples() && track.buffer.getNumChannels() == channelCount)
         return;
 
-    const int newSamples = juce::jmax(targetSamples, track.buffer.getNumSamples());
+    const int current = track.buffer.getNumSamples();
+    const int newSamples = exactSize ? juce::jmax(targetSamples, current)
+                                     : juce::jmax(targetSamples, current + current / 2);
     track.buffer.setSize(channelCount, newSamples, true, false, true);
 }
 
@@ -1470,11 +1872,12 @@ void LooperTabComponent::mixTrackPlayback(TrackState& track, juce::AudioBuffer<f
     const int loopLength = juce::jmax(1, masterLoopLengthSamples.load());
     const int transportStart = masterTimelinePosition.load();
     const float trackLevel = track.level.load();
+    const int latencyOffset = track.latencyOffset.load();
 
     for (int sampleIndex = 0; sampleIndex < numSamples; ++sampleIndex)
     {
         const int transportPosition = (transportStart + sampleIndex) % loopLength;
-        const int sourceIndex = startOffset + (transportPosition % playbackLength);
+        const int sourceIndex = startOffset + ((transportPosition + latencyOffset) % playbackLength);
 
         for (int channel = 0; channel < channelCount; ++channel)
         {
@@ -1587,6 +1990,7 @@ void LooperTabComponent::process(juce::AudioBuffer<float>& buffer, int startSamp
     if (buffer.getNumChannels() <= 0 || numSamples <= 0)
         return;
 
+    const juce::ScopedLock processGuard(processLock);
     currentChannelCount = buffer.getNumChannels();
     handlePendingCommands();
 

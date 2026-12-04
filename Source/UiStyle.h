@@ -172,4 +172,226 @@ namespace UiStyle
         label.setFont(makeFont(22.0f, true));
         setThemeColour(label, juce::Label::textColourId, textBright);
     }
+    // Drawing shared by the whole app: the look of a pedal or amp panel.
+    // Flat controls, knobs with a pointer, faders with a cap, square lamps for switches.
+    class GuitarLookAndFeel : public juce::LookAndFeel_V4
+    {
+    public:
+        GuitarLookAndFeel()
+        {
+            // Bahnschrift (Windows 10 and later) is a DIN face, close to the lettering on gear.
+            if (juce::Font::findAllTypefaceNames().contains("Bahnschrift"))
+                setDefaultSansSerifTypefaceName("Bahnschrift");
+        }
+
+        static void setNavigation(juce::Button& button) { button.getProperties().set("nav", true); }
+
+        juce::Font getTextButtonFont(juce::TextButton& button, int height) override
+        {
+            if (button.getProperties()["nav"])
+                return makeFont(15.0f, button.getToggleState());
+            return makeFont(juce::jmin(14.0f, (float) height * 0.52f));
+        }
+
+        void drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour& fill,
+                                  bool highlighted, bool down) override
+        {
+            auto area = button.getLocalBounds().toFloat().reduced(0.5f);
+
+            if (button.getProperties()["nav"])
+            {
+                if (button.getToggleState())
+                {
+                    g.setColour(cardLight);
+                    g.fillRoundedRectangle(area, 6.0f);
+                    g.setColour(accent);
+                    g.fillRoundedRectangle(area.removeFromLeft(4.0f).reduced(0.0f, 8.0f), 2.0f);
+                }
+                else if (highlighted)
+                {
+                    g.setColour(cardLight.withAlpha(0.5f));
+                    g.fillRoundedRectangle(area, 6.0f);
+                }
+                return;
+            }
+
+            auto colour = fill;
+            if (!button.isEnabled())
+                colour = colour.withMultipliedAlpha(0.45f);
+            else if (down)
+                colour = colour.contrasting(0.12f);
+            else if (highlighted)
+                colour = colour.contrasting(0.06f);
+
+            g.setColour(colour);
+            g.fillRoundedRectangle(area, 6.0f);
+
+            // Plain buttons get a fine edge; coloured ones stand on their fill.
+            if (fill == controlFill && !button.getToggleState())
+            {
+                g.setColour(controlOutline.withAlpha(button.isEnabled() ? 0.7f : 0.3f));
+                g.drawRoundedRectangle(area, 6.0f, 1.0f);
+            }
+        }
+
+        void drawButtonText(juce::Graphics& g, juce::TextButton& button, bool highlighted, bool down) override
+        {
+            if (!button.getProperties()["nav"])
+            {
+                juce::LookAndFeel_V4::drawButtonText(g, button, highlighted, down);
+                return;
+            }
+
+            g.setFont(getTextButtonFont(button, button.getHeight()));
+            g.setColour(button.getToggleState() ? textBright : textNormal);
+            g.drawText(button.getButtonText(), button.getLocalBounds().withTrimmedLeft(18),
+                       juce::Justification::centredLeft);
+        }
+
+        // A switch with a small square lamp
+        void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button, bool highlighted, bool) override
+        {
+            const auto on = button.getToggleState();
+            auto area = button.getLocalBounds();
+            auto lamp = area.removeFromLeft(area.getHeight()).toFloat().withSizeKeepingCentre(14.0f, 14.0f);
+
+            g.setColour(on ? accent : inset);
+            g.fillRoundedRectangle(lamp, 3.0f);
+            g.setColour(on ? accent.brighter(0.3f) : (highlighted ? controlOutline.brighter(0.2f) : controlOutline));
+            g.drawRoundedRectangle(lamp.reduced(0.5f), 3.0f, 1.0f);
+            if (on)
+            {
+                g.setColour(onAccent);
+                g.fillRoundedRectangle(lamp.withSizeKeepingCentre(4.0f, 4.0f), 1.0f);
+            }
+
+            g.setColour(button.isEnabled() ? textNormal : textDim.withAlpha(0.6f));
+            g.setFont(makeFont(13.5f));
+            g.drawFittedText(button.getButtonText(), area.withTrimmedLeft(2), juce::Justification::centredLeft, 1);
+        }
+
+        // A fader: a slim slot, the filled part in the accent colour, and a cap
+        void drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height, float position,
+                              float minPos, float maxPos, juce::Slider::SliderStyle style, juce::Slider& slider) override
+        {
+            if (style != juce::Slider::LinearHorizontal)
+            {
+                juce::LookAndFeel_V4::drawLinearSlider(g, x, y, width, height, position, minPos, maxPos, style, slider);
+                return;
+            }
+
+            const float centreY = (float) y + (float) height * 0.5f;
+            auto slot = juce::Rectangle<float>((float) x, centreY - 2.0f, (float) width, 4.0f);
+            g.setColour(inset);
+            g.fillRoundedRectangle(slot, 2.0f);
+            g.setColour(slider.isEnabled() ? accent : lampOff);
+            g.fillRoundedRectangle(slot.withRight(position), 2.0f);
+
+            auto cap = juce::Rectangle<float>(10.0f, 18.0f).withCentre({ position, centreY });
+            g.setColour(textBright);
+            g.fillRoundedRectangle(cap, 2.5f);
+            g.setColour(inset);
+            g.fillRect(cap.withSizeKeepingCentre(1.5f, 10.0f));
+        }
+
+        int getSliderThumbRadius(juce::Slider& slider) override
+        {
+            return slider.isHorizontal() ? 5 : juce::LookAndFeel_V4::getSliderThumbRadius(slider);
+        }
+
+        // An amp knob: the value as an arc around a knob with a pointer
+        void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height, float position,
+                              float startAngle, float endAngle, juce::Slider& slider) override
+        {
+            auto bounds = juce::Rectangle<int>(x, y, width, height).toFloat().reduced(4.0f);
+            const float size = juce::jmin(bounds.getWidth(), bounds.getHeight());
+            const auto centre = bounds.getCentre();
+            const float arcRadius = size * 0.5f - 2.0f;
+            const float angle = startAngle + position * (endAngle - startAngle);
+
+            juce::Path back, value;
+            back.addCentredArc(centre.x, centre.y, arcRadius, arcRadius, 0.0f, startAngle, endAngle, true);
+            value.addCentredArc(centre.x, centre.y, arcRadius, arcRadius, 0.0f, startAngle, angle, true);
+            const juce::PathStrokeType stroke(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+            g.setColour(inset);
+            g.strokePath(back, stroke);
+            g.setColour(slider.isEnabled() ? accent : lampOff);
+            g.strokePath(value, stroke);
+
+            const float knobRadius = arcRadius - 7.0f;
+            g.setColour(cardLight);
+            g.fillEllipse(juce::Rectangle<float>(knobRadius * 2.0f, knobRadius * 2.0f).withCentre(centre));
+            g.setColour(cardOutline);
+            g.drawEllipse(juce::Rectangle<float>(knobRadius * 2.0f, knobRadius * 2.0f).withCentre(centre), 1.0f);
+
+            const auto tip = centre.getPointOnCircumference(knobRadius - 3.0f, angle);
+            const auto base = centre.getPointOnCircumference(knobRadius * 0.35f, angle);
+            g.setColour(textBright);
+            g.drawLine({ base, tip }, 2.5f);
+        }
+
+        void drawComboBox(juce::Graphics& g, int width, int height, bool, int, int, int, int, juce::ComboBox& box) override
+        {
+            auto area = juce::Rectangle<int>(width, height).toFloat().reduced(0.5f);
+            g.setColour(box.findColour(juce::ComboBox::backgroundColourId));
+            g.fillRoundedRectangle(area, 6.0f);
+            g.setColour(box.hasKeyboardFocus(true) ? accent : controlOutline.withAlpha(0.7f));
+            g.drawRoundedRectangle(area, 6.0f, 1.0f);
+
+            juce::Path chevron;
+            const float cx = (float) width - 14.0f, cy = (float) height * 0.5f;
+            chevron.startNewSubPath(cx - 4.0f, cy - 2.0f);
+            chevron.lineTo(cx, cy + 2.0f);
+            chevron.lineTo(cx + 4.0f, cy - 2.0f);
+            g.setColour(textDim);
+            g.strokePath(chevron, juce::PathStrokeType(1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+        juce::Font getComboBoxFont(juce::ComboBox& box) override
+        {
+            return makeFont(juce::jmin(14.0f, (float) box.getHeight() * 0.55f));
+        }
+
+        juce::Font getPopupMenuFont() override { return makeFont(14.5f); }
+
+        void drawTooltip(juce::Graphics& g, const juce::String& text, int width, int height) override
+        {
+            auto area = juce::Rectangle<int>(width, height).toFloat();
+            g.setColour(cardLight);
+            g.fillRoundedRectangle(area, 5.0f);
+            g.setColour(outline);
+            g.drawRoundedRectangle(area.reduced(0.5f), 5.0f, 1.0f);
+            g.setColour(textBright);
+            g.setFont(makeFont(13.0f));
+            g.drawFittedText(text, juce::Rectangle<int>(width, height).reduced(8, 4), juce::Justification::centredLeft, 3);
+        }
+    };
+
+    // The GuitarFX mark: a pick with sound bars, as in the app icon
+    inline void drawLogo(juce::Graphics& g, juce::Rectangle<float> area)
+    {
+        const float s = juce::jmin(area.getWidth(), area.getHeight()) / 160.0f;
+        const auto o = area.getCentre() - juce::Point<float>(80.0f * s, 80.0f * s);
+        const auto p = [&](float px, float py) { return juce::Point<float>(o.x + px * s, o.y + py * s); };
+
+        juce::Path pick;
+        pick.startNewSubPath(p(80, 156));
+        pick.cubicTo(p(56, 134), p(8, 78), p(8, 42));
+        pick.cubicTo(p(8, 14), p(46, 4), p(80, 4));
+        pick.cubicTo(p(114, 4), p(152, 14), p(152, 42));
+        pick.cubicTo(p(152, 78), p(104, 134), p(80, 156));
+        pick.closeSubPath();
+        g.setColour(juce::Colour(0xffe8a33d));
+        g.fillPath(pick);
+
+        g.setColour(juce::Colour(0xff171c24));
+        const float bars[][3] = { { 40, 46, 62 }, { 60, 34, 84 }, { 80, 44, 116 }, { 100, 30, 84 }, { 120, 46, 62 } };
+        juce::Path lines;
+        for (const auto& bar : bars)
+        {
+            lines.startNewSubPath(p(bar[0], bar[1]));
+            lines.lineTo(p(bar[0], bar[2]));
+        }
+        g.strokePath(lines, juce::PathStrokeType(12.0f * s, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
 }

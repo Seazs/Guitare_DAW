@@ -77,10 +77,16 @@ public:
     void handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& message) override;
     void queueMidi(const juce::String& deviceIdentifier, const juce::MidiMessage& message);
     void startMidiLearn(const TrackPtr& track, const EffectPtr& effect, const juce::String& key);
-    void cancelMidiLearn() { learnKey.clear(); learnTrack.reset(); learnEffect.reset(); }
+    void startLooperMidiLearn(const juce::String& key);
+    void cancelMidiLearn() { learnKey.clear(); learnTrack.reset(); learnEffect.reset(); learnLooper = false; }
+    bool isLearningLooperMidi() const { return learnLooper && learnKey.isNotEmpty(); }
     bool isLearningMidi() const { return learnKey.isNotEmpty(); }
     juce::String getLastMidiText() const { return lastMidiText; }
     std::function<void()> onMidiLearned;
+
+    // Looper controls: keys such as "record", "stop", "undo", "clear", "mute1"
+    MidiBindings looperBindings;
+    std::function<void(const juce::String& key)> onLooperMidi;
 
     // Message thread
     const std::vector<TrackPtr>& getTracks() const { return tracks; }
@@ -132,6 +138,8 @@ private:
     juce::String learnKey, lastMidiText;
     std::weak_ptr<Track> learnTrack;
     std::weak_ptr<EffectBase> learnEffect;
+    bool learnLooper = false;
+    juce::uint32 learnStartMs = 0;
 
     VSTPluginManager& pluginManager;
     std::vector<TrackPtr> tracks;

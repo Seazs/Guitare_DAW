@@ -51,26 +51,28 @@ On Windows, the default scan locations are:
 
 The Looper tab supports up to ten lanes:
 
-- Press **Space** or click **Space: Record / Arm** to start recording.
-- The first recording establishes the master loop length.
-- Press **Space** while playing to arm the next available lane.
-- Press **Esc** or click **Stop** to stop recording/playback.
-- Use **Delete** to clear an individual lane.
-- Use **Clear All (Del)** to clear all lanes.
+- Press **Space** or click **Record** to record the first loop, and again to finish it. It sets the loop length.
+- While playing, press **Space** or click **Add layer**: the next free lane records for one loop, starting at the loop start.
+- The ring shows the loop position: red while recording, amber while a layer waits for the loop start.
+- Press **Esc** or click **Stop** to stop.
+- **Undo layer** (Ctrl+Z) deletes the last layer you recorded.
+- **Clear all** (Delete) deletes every recording, after a confirmation.
+- Use **Clear** to empty a lane, or **Remove** to take it off the page.
 - Adjust lane level and mute individual lanes.
-- Drag the waveform handles to trim the start and end.
-- Use **Audition Seam** to repeatedly hear the trimmed loop's ending followed by its beginning; choose a 250 ms, 500 ms, 1 second, or 2 second preview.
-- Automatically trim captured audio based on its signal level.
+- Drag the waveform handles to trim the start and end of the first loop. **Auto-trim first loop** cuts its silence automatically. Layers are never trimmed, so they stay in time.
+- Layers are moved earlier by the sound card's delay (as reported by the driver), so they line up with the loop.
+- Use **Audition seam** to repeatedly hear the trimmed loop's ending followed by its beginning; choose a 250 ms, 500 ms, 1 second, or 2 second preview.
 - Add lanes with **+ Lane**.
+- **MIDI** links a pad, key or footswitch to Record, Stop, Undo layer, Clear all, or muting a lane. Choose the control, then press the pad within 20 seconds. Clear all needs two presses within 2 seconds.
 - Loop audio is autosaved approximately every two seconds while a loop exists.
-- Use **Load Autosave** to restore the most recent recovery copy after restarting.
-- Use **Set Save Folder** to choose and view the default song library folder.
-- Use **Save Loop Set** to enter a song name; each song is stored in its own folder inside the library.
-- Use **Load Loop Set** to choose from the saved songs in the library.
+- Use **Load autosave** to restore the most recent recovery copy after restarting.
+- Use **Save folder** to choose and view the default song library folder.
+- Use **Save set** to enter a song name; each song is stored in its own folder inside the library.
+- Use **Load set** to choose from the saved songs in the library.
 
 Loop sets contain a `state.xml` metadata file and one 32-bit floating-point WAV file per populated lane. The automatic recovery copy is stored in an `Autosave` folder inside the selected song library. Starting a new recording invalidates the previous autosave so it cannot be mistaken for the new session.
 
-The application saves audio-device settings, tracks (effects and their settings), and looper lane settings in a JUCE XML state file under the user application-data directory.
+The application saves audio-device settings, tracks (effects and their settings), and looper lane settings in a JUCE XML state file under the user application-data directory. It is saved every minute and when the app closes.
 
 ## Requirements
 

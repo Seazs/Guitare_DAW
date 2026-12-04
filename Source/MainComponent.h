@@ -7,6 +7,7 @@
 #include "VST/VSTPluginManager.h"
 #include "Looper/LooperTab.h"
 #include "TunerComponent.h"
+#include "UiStyle.h"
 
 class MainComponent : public juce::AudioAppComponent, private juce::Timer
 {
@@ -39,7 +40,7 @@ private:
     juce::File getDataDirectory() const;
     juce::File getPersistedStateFile() const;
 
-    juce::LookAndFeel_V4 appLookAndFeel;
+    UiStyle::GuitarLookAndFeel appLookAndFeel;
     juce::TabbedComponent tabs{ juce::TabbedButtonBar::TabsAtTop };
     juce::Label appTitle;
     juce::Label appSubtitle;
@@ -54,6 +55,8 @@ private:
     float masterMeter = 0.0f;
     int clipTicksLeft = 0;
     int midiCheckTicks = 0;
+    int stateSaveTicks = 0;
+    bool audioRunning = false;
     juce::StringArray triedMidiDevices;
     bool audioDisabled = false;
 

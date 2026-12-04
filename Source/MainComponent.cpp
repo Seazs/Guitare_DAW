@@ -120,17 +120,17 @@ MainComponent::MainComponent()
     setWantsKeyboardFocus(true);
 
     appTitle.setText("GuitarFX", juce::dontSendNotification);
-    appTitle.setFont(juce::Font(24.0f, juce::Font::bold));
+    appTitle.setFont(UiStyle::makeFont(23.0f, true));
     UiStyle::setThemeColour(appTitle, juce::Label::textColourId, UiStyle::textBright);
     addAndMakeVisible(appTitle);
 
     appSubtitle.setText("Live guitar workspace", juce::dontSendNotification);
-    appSubtitle.setFont(juce::Font(12.0f));
+    appSubtitle.setFont(UiStyle::makeFont(13.0f));
     UiStyle::setThemeColour(appSubtitle, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(appSubtitle);
 
     audioStatusLabel.setJustificationType(juce::Justification::centredRight);
-    audioStatusLabel.setFont(juce::Font(12.0f));
+    audioStatusLabel.setFont(UiStyle::makeFont(13.0f));
     UiStyle::setThemeColour(audioStatusLabel, juce::Label::textColourId, UiStyle::textNormal);
     addAndMakeVisible(audioStatusLabel);
 
@@ -159,10 +159,7 @@ MainComponent::MainComponent()
         button.setClickingTogglesState(true);
         button.setRadioGroupId(1001);
         button.onClick = [this, tabIndex] { selectWorkspace(tabIndex); };
-        UiStyle::setThemeColour(button, juce::TextButton::buttonColourId, UiStyle::card);
-        UiStyle::setThemeColour(button, juce::TextButton::buttonOnColourId, UiStyle::accent);
-        UiStyle::setThemeColour(button, juce::TextButton::textColourOffId, UiStyle::textNormal);
-        UiStyle::setThemeColour(button, juce::TextButton::textColourOnId, UiStyle::onAccent);
+        UiStyle::GuitarLookAndFeel::setNavigation(button);
         addAndMakeVisible(button);
     };
 
@@ -377,6 +374,8 @@ void MainComponent::restoreLooperState()
 void MainComponent::setupLoopTab()
 {
     looperTabComponent = std::make_unique<LooperTabComponent>();
+    looperTabComponent->setEngine(&engine);
+    engine.onLooperMidi = [this](const juce::String& key) { looperTabComponent->handleMidiAction(key); };
     tabs.addTab("Looper", UiStyle::background, looperTabComponent.get(), false);
 }
 
@@ -436,7 +435,12 @@ void MainComponent::prepareToPlay(int samplesPerBlockExpected, double sampleRate
     engine.prepareToPlay(sampleRate, samplesPerBlockExpected, numInputs);
 
     if (looperTabComponent != nullptr)
+    {
         looperTabComponent->prepareToPlay(sampleRate, samplesPerBlockExpected);
+        if (auto* device = deviceManager.getCurrentAudioDevice())
+            looperTabComponent->setRoundTripLatency(device->getInputLatencyInSamples()
+                                                    + device->getOutputLatencyInSamples());
+    }
 }
 
 void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill)
@@ -465,6 +469,13 @@ void MainComponent::timerCallback()
     masterMeter = juce::jmax(engine.masterPeak.exchange(0.0f), masterMeter * 0.6f);
     repaint(masterMeterArea);
 
+    // Save regularly, so a crash does not lose the tracks and their settings.
+    if (++stateSaveTicks >= 600)
+    {
+        stateSaveTicks = 0;
+        savePersistedState();
+    }
+
     if (audioDisabled)
     {
         audioStatusLabel.setText("Audio disabled", juce::dontSendNotification);
@@ -485,6 +496,12 @@ void MainComponent::timerCallback()
         tryRestoreAudioDevice();
 
     audioDevice = deviceManager.getCurrentAudioDevice();
+    const bool running = audioDevice != nullptr && audioDevice->isOpen() && audioDevice->isPlaying();
+    if (running != audioRunning)
+    {
+        audioRunning = running;
+        repaint();
+    }
     audioStatusLabel.setText(
         audioDevice != nullptr && audioDevice->isOpen()
             ? audioDevice->getName() + "  |  " + juce::String(audioDevice->getCurrentSampleRate(), 0) + " Hz"
@@ -549,19 +566,14 @@ void MainComponent::tryRestoreAudioDevice()
 void MainComponent::paint(juce::Graphics& g)
 {
     g.fillAll(UiStyle::background);
-    juce::ColourGradient topGradient(
-        UiStyle::headerFill, 0.0f, 0.0f,
-        UiStyle::sidebar, static_cast<float>(getWidth()), 72.0f, false);
-    g.setGradientFill(topGradient);
+    g.setColour(UiStyle::headerFill);
     g.fillRect(0, 0, getWidth(), 72);
-
     g.setColour(UiStyle::cardOutline);
     g.fillRect(0, 71, getWidth(), 1);
 
-    juce::ColourGradient sideGradient(
-        UiStyle::sidebar, 0.0f, 72.0f,
-        UiStyle::sidebar, 192.0f, static_cast<float>(getHeight()), false);
-    g.setGradientFill(sideGradient);
+    UiStyle::drawLogo(g, juce::Rectangle<float>(18.0f, 18.0f, 36.0f, 36.0f));
+
+    g.setColour(UiStyle::sidebar);
     g.fillRect(0, 72, 192, getHeight() - 72);
 
     g.setColour(UiStyle::cardOutline);
@@ -573,9 +585,14 @@ void MainComponent::paint(juce::Graphics& g)
         310.0f,
         36.0f);
     g.setColour(UiStyle::card);
-    g.fillRoundedRectangle(statusArea, 18.0f);
+    g.fillRoundedRectangle(statusArea, 8.0f);
     g.setColour(UiStyle::cardOutline);
-    g.drawRoundedRectangle(statusArea.reduced(0.5f), 18.0f, 1.0f);
+    g.drawRoundedRectangle(statusArea.reduced(0.5f), 8.0f, 1.0f);
+
+    // Lamp: lit while the sound card runs
+    const auto lamp = juce::Rectangle<float>(10.0f, 10.0f).withCentre({ statusArea.getX() + 18.0f, statusArea.getCentreY() });
+    g.setColour(audioRunning ? UiStyle::good : UiStyle::bad);
+    g.fillRoundedRectangle(lamp, 2.5f);
 
     auto meter = masterMeterArea.toFloat();
     g.setColour(UiStyle::inset);
@@ -593,16 +610,18 @@ void MainComponent::resized()
 {
     auto content = getLocalBounds();
     auto topBar = content.removeFromTop(72);
-    appTitle.setBounds(topBar.removeFromLeft(150).reduced(20, 8));
+    topBar.removeFromLeft(60);
+    appTitle.setBounds(topBar.removeFromLeft(110).reduced(0, 8));
     topBar.removeFromRight(336);
     auto masterArea = topBar.removeFromRight(juce::jmin(330, topBar.getWidth())).reduced(0, 12);
-    masterMeterArea = masterArea.removeFromBottom(8).withTrimmedLeft(62);
+    auto meterRow = masterArea.removeFromBottom(6);
     masterLabel.setBounds(masterArea.removeFromLeft(56));
     masterArea.removeFromLeft(4);
     masterSlider.setBounds(masterArea);
+    masterMeterArea = meterRow.withLeft(masterArea.getX()).withRight(masterArea.getRight() - 66);
     appSubtitle.setVisible(topBar.getWidth() > 160);
     appSubtitle.setBounds(topBar.removeFromLeft(180).reduced(0, 12));
-    audioStatusLabel.setBounds(juce::Rectangle<int>(getWidth() - 318, 18, 294, 36).reduced(8, 6));
+    audioStatusLabel.setBounds(juce::Rectangle<int>(getWidth() - 296, 18, 278, 36).reduced(8, 6));
 
     auto navigation = content.removeFromLeft(192).reduced(16, 18);
     tracksButton.setBounds(navigation.removeFromTop(42));

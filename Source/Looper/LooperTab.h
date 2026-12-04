@@ -5,6 +5,8 @@
 #include <atomic>
 #include <memory>
 
+class TrackEngine;
+
 class LooperTabComponent : public juce::Component, private juce::Timer
 {
 public:
@@ -27,6 +29,7 @@ public:
         std::atomic<bool> ready { false };
         std::atomic<bool> recording { false };
         std::atomic<bool> muted { false };
+        std::atomic<int> latencyOffset { 0 };   // samples to read ahead, for layers recorded over a loop
 
         int recordPosition = 0;
         int playbackPosition = 0;
@@ -51,11 +54,17 @@ public:
 
     bool handleKeyPress(const juce::KeyPress& key);
 
+    // MIDI control, message thread. Keys: record, stop, undo, clear, mute1 ... mute10
+    void setEngine(TrackEngine* engineToUse);
+    void handleMidiAction(const juce::String& key);
+    void setRoundTripLatency(int samples) { roundTripLatency.store(juce::jmax(0, samples)); }
+
     void paint(juce::Graphics& g) override;
     void resized() override;
 
 private:
     class LaneComponent;
+    class LoopClock;
 
     friend class LaneComponent;
 
@@ -65,6 +74,12 @@ private:
     void saveNamedLoopSet();
     void showLoadLoopSetDialog();
     void clearAutosave();
+    void pressRecord();
+    void undoLastLayer();
+    void askClearAll();
+    void prepareRecordingMemory();
+    void showMidiMenu();
+    juce::String getRecordButtonText() const;
     void updateLoopDirectoryLabel();
     bool writeTrackAudio(const juce::File& file, const juce::AudioBuffer<float>& buffer, int numSamples) const;
     bool readTrackAudio(const juce::File& file, juce::AudioBuffer<float>& buffer) const;
@@ -81,6 +96,8 @@ private:
     void stopTransport();
     void clearAllTracks();
     void clearTrack(int trackIndex);
+    void askRemoveTrack(int trackIndex);
+    void removeTrack(int trackIndex);
     void recalculateMasterLoop();
     void autoTrimTrack(int trackIndex);
     void setTrackTrimPercent(int trackIndex, bool startTrim, float percent);
@@ -102,21 +119,25 @@ private:
 
     std::array<TrackState, maxTracks> tracks;
     std::array<std::unique_ptr<LaneComponent>, maxTracks> laneUi;
+    juce::CriticalSection processLock;      // taken before trackBufferLock
     juce::CriticalSection trackBufferLock;
 
     juce::Label headerLabel;
     juce::Label transportLabel;
-    juce::TextButton recordArmButton { "Space: Record / Arm" };
-    juce::TextButton stopButton { "Stop (Esc)" };
-    juce::TextButton clearButton { "Clear All (Del)" };
-    juce::ToggleButton autoTrimCapturedToggle { "Auto-trim new lanes" };
-    juce::ToggleButton seamAuditionToggle { "Audition Seam" };
+    juce::TextButton recordArmButton { "Record" };
+    juce::TextButton stopButton { "Stop" };
+    juce::TextButton undoButton { "Undo layer" };
+    juce::TextButton clearButton { "Clear all" };
+    juce::TextButton midiButton { "MIDI" };
+    std::unique_ptr<LoopClock> loopClock;
+    juce::ToggleButton autoTrimCapturedToggle { "Auto-trim first loop" };
+    juce::ToggleButton seamAuditionToggle { "Audition seam" };
     juce::Rectangle<int> toolbarArea;
     juce::ComboBox seamPreviewLengthBox;
-    juce::TextButton saveLoopButton { "Save Loop Set" };
-    juce::TextButton loadLoopButton { "Load Loop Set" };
-    juce::TextButton loadAutosaveButton { "Load Autosave" };
-    juce::TextButton chooseLoopDirectoryButton { "Set Save Folder" };
+    juce::TextButton saveLoopButton { "Save set" };
+    juce::TextButton loadLoopButton { "Load set" };
+    juce::TextButton loadAutosaveButton { "Load autosave" };
+    juce::TextButton chooseLoopDirectoryButton { "Save folder" };
     juce::Label loopDirectoryLabel;
     std::unique_ptr<juce::FileChooser> loopFileChooser;
     std::unique_ptr<juce::AlertWindow> loopLoadWindow;
@@ -140,6 +161,11 @@ private:
     std::atomic<int> recordingTrackIndex { -1 };
     std::atomic<int> armedTrackIndex { -1 };
     std::atomic<int> masterTrackIndex { -1 };
+    std::atomic<int> lastLayerIndex { -1 };
+    std::atomic<int> roundTripLatency { 0 };
+    TrackEngine* engine = nullptr;
+    juce::uint32 midiClearPressedAt = 0;
+    bool clearDialogOpen = false;
 
     double currentSampleRate = 44100.0;
     int currentBlockSize = 128;

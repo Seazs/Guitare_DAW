@@ -56,7 +56,6 @@ private:
     juce::File presetFolder;
     juce::StringArray inputNames;
     juce::Array<juce::MidiDeviceInfo> midiDevices;
-    juce::uint32 learnStarted = 0;
 
     TrackPtr selectedTrack;
     EffectPtr selectedEffect;

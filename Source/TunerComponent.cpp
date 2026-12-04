@@ -45,19 +45,19 @@ TunerComponent::TunerComponent()
 
     noteLabel.setText("-", juce::dontSendNotification);
     noteLabel.setJustificationType(juce::Justification::centred);
-    noteLabel.setFont(juce::Font(30.0f, juce::Font::bold));
+    noteLabel.setFont(UiStyle::makeFont(32.0f, true));
     UiStyle::setThemeColour(noteLabel, juce::Label::textColourId, UiStyle::textBright);
     addAndMakeVisible(noteLabel);
 
     centsLabel.setText("-- cents", juce::dontSendNotification);
     centsLabel.setJustificationType(juce::Justification::centred);
-    centsLabel.setFont(juce::Font(13.0f));
+    centsLabel.setFont(UiStyle::makeFont(13.0f));
     UiStyle::setThemeColour(centsLabel, juce::Label::textColourId, UiStyle::textNormal);
     addAndMakeVisible(centsLabel);
 
     statusLabel.setText("Waiting", juce::dontSendNotification);
     statusLabel.setJustificationType(juce::Justification::centred);
-    statusLabel.setFont(juce::Font(11.0f));
+    statusLabel.setFont(UiStyle::makeFont(12.0f));
     UiStyle::setThemeColour(statusLabel, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(statusLabel);
     addAndMakeVisible(meter);
@@ -216,16 +216,13 @@ void TunerComponent::updatePitch()
 void TunerComponent::paint(juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
-    juce::ColourGradient gradient(
-        UiStyle::controlFill, bounds.getX(), bounds.getY(),
-        UiStyle::card, bounds.getRight(), bounds.getBottom(), false);
-    g.setGradientFill(gradient);
+    g.setColour(UiStyle::card);
     g.fillRoundedRectangle(bounds, 12.0f);
     g.setColour(UiStyle::outline);
     g.drawRoundedRectangle(bounds.reduced(0.5f), 12.0f, 1.0f);
 
     g.setColour(UiStyle::textDim);
-    g.setFont(10.0f);
+    g.setFont(UiStyle::makeFont(12.0f));
     g.drawText("Tuner", 0, 8, getWidth(), 14,
                juce::Justification::centred, false);
 }
@@ -233,7 +230,8 @@ void TunerComponent::paint(juce::Graphics& g)
 void TunerComponent::resized()
 {
     auto bounds = getLocalBounds();
-    noteLabel.setBounds(bounds.removeFromTop(52).reduced(8, 2));
+    bounds.removeFromTop(24);   // the "Tuner" title
+    noteLabel.setBounds(bounds.removeFromTop(40).reduced(8, 0));
     centsLabel.setBounds(bounds.removeFromTop(24).reduced(8, 2));
     statusLabel.setBounds(bounds.removeFromTop(18).reduced(8, 1));
     meter.setBounds(bounds.removeFromTop(20).reduced(8, 2));

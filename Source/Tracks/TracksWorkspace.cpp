@@ -985,8 +985,6 @@ void TracksWorkspace::timerCallback()
         row->update();
     panel->update();
 
-    if (engine.isLearningMidi() && juce::Time::getMillisecondCounter() - learnStarted > 20000)
-        engine.cancelMidiLearn();
 
     const auto last = engine.getLastMidiText();
     hintLabel.setColour(juce::Label::textColourId, engine.isLearningMidi() ? warn : textDim);
@@ -1129,7 +1127,6 @@ juce::String TracksWorkspace::bindingText(const MidiBindings& bindings, const ju
 
 void TracksWorkspace::learn(const TrackPtr& track, const EffectPtr& effect, const juce::String& key)
 {
-    learnStarted = juce::Time::getMillisecondCounter();
     engine.startMidiLearn(track, effect, key);
 }
 
