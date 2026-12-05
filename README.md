@@ -25,7 +25,17 @@ Each track has its own input, effect chain and volume. All active tracks play to
 - Keys **1-9** play one guitar track only. For tracks without input they switch the track on or off.
 - The **...** menu duplicates a track, or saves and loads its chain as a preset.
 
-Built-in pedals: Noise Gate, Overdrive, Distortion, Transpose, Cabinet, Delay, Reverb.
+Built-in pedals: Noise Gate, Compressor, Overdrive, Distortion, Amp, Cabinet, EQ, Transpose, Chorus, Delay, Reverb.
+
+- **Amp**: three voices (Clean, Crunch, Lead) with Gain, Bass, Middle, Treble, Presence and Master. Put a Cabinet after it.
+- **EQ**: four bands (100 Hz, 400 Hz, 1.6 kHz, 5 kHz), each +/-12 dB, and a level.
+- **Compressor**: threshold, ratio, attack, release, makeup gain and a dry/wet mix.
+- **Chorus**: rate, depth and mix.
+
+### Tuner and CPU meter
+
+- The small tuner at the bottom left shows the note you play. Click it, or press **T**, for the full-screen tuner. **Esc** or a click closes it.
+- The **CPU** meter in the header shows how much of each audio block is used. It turns red above 70 %, where the sound may crackle.
 
 ### VST3 plugins
 

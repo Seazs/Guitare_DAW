@@ -61,6 +61,10 @@ TunerComponent::TunerComponent()
     UiStyle::setThemeColour(statusLabel, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(statusLabel);
     addAndMakeVisible(meter);
+    setTooltip("Click for the full-screen tuner (T)");
+    setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    for (auto* child : getChildren())
+        child->setInterceptsMouseClicks(false, false);
 
     startTimerHz(10);
 }
@@ -142,6 +146,7 @@ void TunerComponent::updatePitch()
             noteLabel.setText("-", juce::dontSendNotification);
             centsLabel.setText("-- cents", juce::dontSendNotification);
             statusLabel.setText("Waiting", juce::dontSendNotification);
+            reading.hasPitch = false;
             UiStyle::setThemeColour(noteLabel, juce::Label::textColourId, UiStyle::textBright);
         }
         return;
@@ -194,6 +199,11 @@ void TunerComponent::updatePitch()
     };
 
     hasPitch = true;
+    reading.hasPitch = true;
+    reading.note = noteNames[((nearestMidi % 12) + 12) % 12];
+    reading.octave = nearestMidi / 12 - 1;
+    reading.cents = displayCents;
+    reading.frequency = frequency;
     const int noteIndex = ((nearestMidi % 12) + 12) % 12;
     const int octave = nearestMidi / 12 - 1;
     noteLabel.setText(juce::String(noteNames[noteIndex]) + juce::String(octave),

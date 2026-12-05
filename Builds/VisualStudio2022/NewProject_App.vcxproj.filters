@@ -3606,6 +3606,21 @@
     <ClCompile Include="..\..\Source\Effects\ReverbEffect.cpp">
       <Filter>NewProject\effects</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Source\TunerView.cpp">
+      <Filter>NewProject\Source</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\AmpEffect.cpp">
+      <Filter>NewProject\effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\EqEffect.cpp">
+      <Filter>NewProject\effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\CompressorEffect.cpp">
+      <Filter>NewProject\effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\ChorusEffect.cpp">
+      <Filter>NewProject\effects</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Source\Looper\LooperTab.cpp">
       <Filter>NewProject\Source\Looper</Filter>
     </ClCompile>
@@ -7791,6 +7806,24 @@
       <Filter>NewProject\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\ReverbEffect.h">
+      <Filter>NewProject\effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\TunerView.h">
+      <Filter>NewProject\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\AmpEffect.h">
+      <Filter>NewProject\effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\EqEffect.h">
+      <Filter>NewProject\effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\CompressorEffect.h">
+      <Filter>NewProject\effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\ChorusEffect.h">
+      <Filter>NewProject\effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\EffectDsp.h">
       <Filter>NewProject\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\VST\VSTEffect.h">

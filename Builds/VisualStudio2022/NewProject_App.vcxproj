@@ -146,6 +146,11 @@
     <ClCompile Include="..\..\Source\Effects\Overdrive.cpp" />
     <ClCompile Include="..\..\Source\Effects\PitchEffect.cpp" />
     <ClCompile Include="..\..\Source\Effects\ReverbEffect.cpp" />
+    <ClCompile Include="..\..\Source\TunerView.cpp" />
+    <ClCompile Include="..\..\Source\Effects\AmpEffect.cpp" />
+    <ClCompile Include="..\..\Source\Effects\EqEffect.cpp" />
+    <ClCompile Include="..\..\Source\Effects\CompressorEffect.cpp" />
+    <ClCompile Include="..\..\Source\Effects\ChorusEffect.cpp" />
     <ClCompile Include="..\..\Source\Looper\LooperTab.cpp" />
     <ClCompile Include="..\..\Source\Main.cpp" />
     <ClCompile Include="..\..\Source\MainComponent.cpp" />
@@ -3010,6 +3015,12 @@
     <ClInclude Include="..\..\Source\Effects\Overdrive.h" />
     <ClInclude Include="..\..\Source\Effects\PitchEffect.h" />
     <ClInclude Include="..\..\Source\Effects\ReverbEffect.h" />
+    <ClInclude Include="..\..\Source\TunerView.h" />
+    <ClInclude Include="..\..\Source\Effects\AmpEffect.h" />
+    <ClInclude Include="..\..\Source\Effects\EqEffect.h" />
+    <ClInclude Include="..\..\Source\Effects\CompressorEffect.h" />
+    <ClInclude Include="..\..\Source\Effects\ChorusEffect.h" />
+    <ClInclude Include="..\..\Source\Effects\EffectDsp.h" />
     <ClInclude Include="..\..\Source\MainComponent.h" />
     <ClInclude Include="..\..\Source\TunerComponent.h" />
     <ClInclude Include="..\..\Source\VST\VSTEffect.h" />

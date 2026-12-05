@@ -9,6 +9,8 @@
       <FILE id="QEtSMX" name="MainComponent.cpp" compile="1" resource="0"
             file="Source/MainComponent.cpp"/>
       <FILE id="UiSty1" name="UiStyle.h" compile="0" resource="0" file="Source/UiStyle.h"/>
+      <FILE id="TunVw1" name="TunerView.cpp" compile="1" resource="0" file="Source/TunerView.cpp"/>
+      <FILE id="TunVw2" name="TunerView.h" compile="0" resource="0" file="Source/TunerView.h"/>
       <FILE id="Tuner1" name="TunerComponent.h" compile="0" resource="0" file="Source/TunerComponent.h"/>
       <FILE id="Tuner2" name="TunerComponent.cpp" compile="1" resource="0"
             file="Source/TunerComponent.cpp"/>
@@ -29,6 +31,15 @@
         <FILE id="E1fx13" name="PitchEffect.h" compile="0" resource="0" file="Source/Effects/PitchEffect.h"/>
         <FILE id="E1fx14" name="ReverbEffect.cpp" compile="1" resource="0" file="Source/Effects/ReverbEffect.cpp"/>
         <FILE id="E1fx15" name="ReverbEffect.h" compile="0" resource="0" file="Source/Effects/ReverbEffect.h"/>
+        <FILE id="E1fx16" name="AmpEffect.cpp" compile="1" resource="0" file="Source/Effects/AmpEffect.cpp"/>
+        <FILE id="E1fx17" name="AmpEffect.h" compile="0" resource="0" file="Source/Effects/AmpEffect.h"/>
+        <FILE id="E1fx18" name="EqEffect.cpp" compile="1" resource="0" file="Source/Effects/EqEffect.cpp"/>
+        <FILE id="E1fx19" name="EqEffect.h" compile="0" resource="0" file="Source/Effects/EqEffect.h"/>
+        <FILE id="E1fx20" name="CompressorEffect.cpp" compile="1" resource="0" file="Source/Effects/CompressorEffect.cpp"/>
+        <FILE id="E1fx21" name="CompressorEffect.h" compile="0" resource="0" file="Source/Effects/CompressorEffect.h"/>
+        <FILE id="E1fx22" name="ChorusEffect.cpp" compile="1" resource="0" file="Source/Effects/ChorusEffect.cpp"/>
+        <FILE id="E1fx23" name="ChorusEffect.h" compile="0" resource="0" file="Source/Effects/ChorusEffect.h"/>
+        <FILE id="E1fx24" name="EffectDsp.h" compile="0" resource="0" file="Source/Effects/EffectDsp.h"/>
       </GROUP>
       <GROUP id="{5B1C7C10-0000-4000-8000-000000000001}" name="Looper">
         <FILE id="L2fx00" name="LooperTab.cpp" compile="1" resource="0" file="Source/Looper/LooperTab.cpp"/>

@@ -801,16 +801,22 @@ public:
         if (message.isVisible())
             message.setBounds(area.removeFromTop(34));
 
+        // Shrink the cells when many controls must share a narrow window.
+        int wanted = 0;
+        for (auto& control : controls)
+            wanted += (control->slider != nullptr ? 116 : 220) + 12;
+        const float fit = wanted > area.getWidth() ? (float) area.getWidth() / (float) wanted : 1.0f;
+
         for (auto& control : controls)
         {
             const bool isKnob = control->slider != nullptr;
-            auto cell = area.removeFromLeft(isKnob ? 116 : 220);
+            auto cell = area.removeFromLeft(juce::roundToInt((isKnob ? 116.0f : 220.0f) * juce::jmax(0.6f, fit)));
             control->label.setBounds(cell.removeFromTop(20));
             if (isKnob)
                 control->slider->setBounds(cell.removeFromTop(juce::jmin(100, cell.getHeight())));
             else
                 control->box->setBounds(cell.removeFromTop(30));
-            area.removeFromLeft(12);
+            area.removeFromLeft(juce::roundToInt(12.0f * fit));
         }
 
         if (extra != nullptr)

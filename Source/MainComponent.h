@@ -7,6 +7,7 @@
 #include "VST/VSTPluginManager.h"
 #include "Looper/LooperTab.h"
 #include "TunerComponent.h"
+#include "TunerView.h"
 #include "UiStyle.h"
 
 class MainComponent : public juce::AudioAppComponent, private juce::Timer
@@ -36,6 +37,7 @@ private:
     void timerCallback() override;
     void tryRestoreAudioDevice();
     void updateMidiDevices();
+    void showTunerView(bool show);
 
     juce::File getDataDirectory() const;
     juce::File getPersistedStateFile() const;
@@ -48,6 +50,8 @@ private:
     juce::TextButton tracksButton { "Tracks" };
     juce::TextButton looperButton { "Looper" };
     juce::TextButton settingsButton { "Settings" };
+    juce::Label cpuLabel;
+    std::unique_ptr<TunerView> tunerView;
     TunerComponent tunerComponent;
     juce::Label masterLabel;
     juce::Slider masterSlider;

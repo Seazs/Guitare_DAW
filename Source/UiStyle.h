@@ -190,6 +190,8 @@ namespace UiStyle
         {
             if (button.getProperties()["nav"])
                 return makeFont(15.0f, button.getToggleState());
+            if (button.getProperties()["large"])
+                return makeFont(juce::jmin(26.0f, (float) height * 0.36f), true);
             return makeFont(juce::jmin(14.0f, (float) height * 0.52f));
         }
 

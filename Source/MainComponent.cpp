@@ -135,6 +135,14 @@ MainComponent::MainComponent()
     addAndMakeVisible(audioStatusLabel);
 
     addAndMakeVisible(tunerComponent);
+    tunerComponent.onClick = [this] { showTunerView(true); };
+
+    cpuLabel.setJustificationType(juce::Justification::centredRight);
+    cpuLabel.setFont(UiStyle::makeFont(13.0f));
+    cpuLabel.setTooltip("How much of the time for each audio block is used. Above 70 %, sound may crackle.");
+    UiStyle::setThemeColour(cpuLabel, juce::Label::textColourId, UiStyle::textDim);
+    addAndMakeVisible(cpuLabel);
+
 
     masterLabel.setText("Master", juce::dontSendNotification);
     masterLabel.setFont(juce::Font(juce::FontOptions(12.0f)));
@@ -251,6 +259,23 @@ void MainComponent::applyTheme(int index)
         tabs.setTabBackgroundColour(i, UiStyle::background);
     if (auto* window = findParentComponentOfClass<juce::ResizableWindow>())
         window->setBackgroundColour(UiStyle::background);
+}
+
+void MainComponent::showTunerView(bool show)
+{
+    if (!show)
+    {
+        tunerView.reset();
+        return;
+    }
+    if (tunerView != nullptr)
+        return;
+
+    tunerView = std::make_unique<TunerView>(tunerComponent);
+    tunerView->onClose = [safe = juce::Component::SafePointer<MainComponent>(this)] { juce::MessageManager::callAsync([safe]
+                                                                  { if (safe != nullptr) safe->showTunerView(false); }); };
+    addAndMakeVisible(*tunerView);
+    tunerView->setBounds(getLocalBounds());
 }
 
 void MainComponent::selectWorkspace(int tabIndex)
@@ -469,6 +494,10 @@ void MainComponent::timerCallback()
     masterMeter = juce::jmax(engine.masterPeak.exchange(0.0f), masterMeter * 0.6f);
     repaint(masterMeterArea);
 
+    const float cpu = audioDisabled ? 0.0f : (float) deviceManager.getCpuUsage();
+    cpuLabel.setText("CPU " + juce::String(juce::roundToInt(cpu * 100.0f)) + " %", juce::dontSendNotification);
+    UiStyle::setThemeColour(cpuLabel, juce::Label::textColourId, cpu > 0.7f ? UiStyle::bad : UiStyle::textDim);
+
     // Save regularly, so a crash does not lose the tracks and their settings.
     if (++stateSaveTicks >= 600)
     {
@@ -621,7 +650,7 @@ void MainComponent::resized()
     masterMeterArea = meterRow.withLeft(masterArea.getX()).withRight(masterArea.getRight() - 66);
     appSubtitle.setVisible(topBar.getWidth() > 160);
     appSubtitle.setBounds(topBar.removeFromLeft(180).reduced(0, 12));
-    audioStatusLabel.setBounds(juce::Rectangle<int>(getWidth() - 296, 18, 278, 36).reduced(8, 6));
+    audioStatusLabel.setBounds(juce::Rectangle<int>(getWidth() - 296, 18, 278, 36).reduced(8, 6).withTrimmedRight(76));
 
     auto navigation = content.removeFromLeft(192).reduced(16, 18);
     tracksButton.setBounds(navigation.removeFromTop(42));
@@ -631,6 +660,10 @@ void MainComponent::resized()
     settingsButton.setBounds(navigation.removeFromTop(42));
 
     tunerComponent.setBounds(24, getHeight() - 178, 144, 150);
+    cpuLabel.setBounds(juce::Rectangle<int>(getWidth() - 296, 18, 278, 36).reduced(10, 6).removeFromRight(70));
+
+    if (tunerView != nullptr)
+        tunerView->setBounds(getLocalBounds());
 
     tabs.setTabBarDepth(0);
     tabs.setBounds(content.reduced(16, 12));
@@ -638,6 +671,13 @@ void MainComponent::resized()
 
 bool MainComponent::keyPressed(const juce::KeyPress& key)
 {
+    if (key == juce::KeyPress('t', 0, 0) || key == juce::KeyPress('T', 0, 0)
+        || (tunerView != nullptr && key == juce::KeyPress::escapeKey))
+    {
+        showTunerView(tunerView == nullptr);
+        return true;
+    }
+
     if (looperTabComponent != nullptr && looperTabComponent->handleKeyPress(key))
         return true;
 

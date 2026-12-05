@@ -14,7 +14,7 @@ private:
     int displayedCents = 0;
 };
 
-class TunerComponent : public juce::Component, private juce::Timer
+class TunerComponent : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
     TunerComponent();
@@ -25,6 +25,18 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void mouseUp(const juce::MouseEvent&) override { if (onClick) onClick(); }
+
+    struct Reading
+    {
+        bool hasPitch = false;
+        juce::String note;      // "A", "C#"...
+        int octave = 0;
+        int cents = 0;
+        double frequency = 0.0;
+    };
+    const Reading& getReading() const { return reading; }
+    std::function<void()> onClick;
 
 private:
     void timerCallback() override;
@@ -41,6 +53,7 @@ private:
     bool hasPitch = false;
     double pitchLastSeen = 0.0;
     double smoothedCents = 0.0;
+    Reading reading;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TunerComponent)
 };

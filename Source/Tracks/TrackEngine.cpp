@@ -6,6 +6,10 @@
 #include "../Effects/Overdrive.h"
 #include "../Effects/PitchEffect.h"
 #include "../Effects/ReverbEffect.h"
+#include "../Effects/AmpEffect.h"
+#include "../Effects/EqEffect.h"
+#include "../Effects/CompressorEffect.h"
+#include "../Effects/ChorusEffect.h"
 #include "../VST/VSTEffect.h"
 #include <algorithm>
 #include <cmath>
@@ -15,9 +19,9 @@ namespace EffectFactory
     const std::vector<PedalInfo>& getPedals()
     {
         static const std::vector<PedalInfo> pedals {
-            { "gate", "Noise Gate" }, { "overdrive", "Overdrive" }, { "distortion", "Distortion" },
-            { "transpose", "Transpose" }, { "cabinet", "Cabinet" }, { "delay", "Delay" },
-            { "reverb", "Reverb" }
+            { "gate", "Noise Gate" }, { "compressor", "Compressor" }, { "overdrive", "Overdrive" },
+            { "distortion", "Distortion" }, { "amp", "Amp" }, { "cabinet", "Cabinet" }, { "eq", "EQ" },
+            { "transpose", "Transpose" }, { "chorus", "Chorus" }, { "delay", "Delay" }, { "reverb", "Reverb" }
         };
         return pedals;
     }
@@ -31,6 +35,10 @@ namespace EffectFactory
         if (type == "cabinet")    return std::make_shared<CabinetEffect>();
         if (type == "delay")      return std::make_shared<DelayEffect>();
         if (type == "reverb")     return std::make_shared<ReverbEffect>();
+        if (type == "amp")        return std::make_shared<AmpEffect>();
+        if (type == "eq")         return std::make_shared<EqEffect>();
+        if (type == "compressor") return std::make_shared<CompressorEffect>();
+        if (type == "chorus")     return std::make_shared<ChorusEffect>();
         return nullptr;
     }
 
