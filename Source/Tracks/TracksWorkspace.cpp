@@ -820,7 +820,7 @@ public:
         }
 
         if (extra != nullptr)
-            extra->setBounds(area.removeFromLeft(230).withTrimmedTop(20));
+            extra->setBounds(area.removeFromLeft(290).withTrimmedTop(20));
     }
 
 private:

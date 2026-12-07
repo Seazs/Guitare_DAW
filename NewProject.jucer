@@ -58,6 +58,40 @@
         <FILE id="V4fx03" name="VSTPluginManager.h" compile="0" resource="0" file="Source/VST/VSTPluginManager.h"/>
       </GROUP>
     </GROUP>
+    <GROUP id="{CAB0RES0-0000-0000-0000-000000000001}" name="Resources">
+      <GROUP id="{CAB0RES0-0000-0000-0000-000000000002}" name="Cabinets">
+        <FILE id="CabIR00" name="Res Barefoot 1.wav" compile="0" resource="1" file="Resources/Cabinets/Res Barefoot 1.wav"/>
+        <FILE id="CabIR01" name="Res Barefoot 2.wav" compile="0" resource="1" file="Resources/Cabinets/Res Barefoot 2.wav"/>
+        <FILE id="CabIR02" name="Res Barefoot 3.wav" compile="0" resource="1" file="Resources/Cabinets/Res Barefoot 3.wav"/>
+        <FILE id="CabIR03" name="Res Barefoot 4.wav" compile="0" resource="1" file="Resources/Cabinets/Res Barefoot 4.wav"/>
+        <FILE id="CabIR04" name="Res Barefoot 5.wav" compile="0" resource="1" file="Resources/Cabinets/Res Barefoot 5.wav"/>
+        <FILE id="CabIR05" name="Res Barefoot 6.wav" compile="0" resource="1" file="Resources/Cabinets/Res Barefoot 6.wav"/>
+        <FILE id="CabIR06" name="Res Barefoot 7.wav" compile="0" resource="1" file="Resources/Cabinets/Res Barefoot 7.wav"/>
+        <FILE id="CabIR07" name="Res Barefoot 8.wav" compile="0" resource="1" file="Resources/Cabinets/Res Barefoot 8.wav"/>
+        <FILE id="CabIR08" name="Res Barefoot 9.wav" compile="0" resource="1" file="Resources/Cabinets/Res Barefoot 9.wav"/>
+        <FILE id="CabIR09" name="Res Barefoot X.wav" compile="0" resource="1" file="Resources/Cabinets/Res Barefoot X.wav"/>
+        <FILE id="CabIR10" name="Res Psycho 1.wav" compile="0" resource="1" file="Resources/Cabinets/Res Psycho 1.wav"/>
+        <FILE id="CabIR11" name="Res Psycho 2.wav" compile="0" resource="1" file="Resources/Cabinets/Res Psycho 2.wav"/>
+        <FILE id="CabIR12" name="Res Psycho 3.wav" compile="0" resource="1" file="Resources/Cabinets/Res Psycho 3.wav"/>
+        <FILE id="CabIR13" name="Res Psycho 4.wav" compile="0" resource="1" file="Resources/Cabinets/Res Psycho 4.wav"/>
+        <FILE id="CabIR14" name="Res Psycho 5.wav" compile="0" resource="1" file="Resources/Cabinets/Res Psycho 5.wav"/>
+        <FILE id="CabIR15" name="Res Psycho 6.wav" compile="0" resource="1" file="Resources/Cabinets/Res Psycho 6.wav"/>
+        <FILE id="CabIR16" name="Res Psycho 7.wav" compile="0" resource="1" file="Resources/Cabinets/Res Psycho 7.wav"/>
+        <FILE id="CabIR17" name="Res Psycho 8.wav" compile="0" resource="1" file="Resources/Cabinets/Res Psycho 8.wav"/>
+        <FILE id="CabIR18" name="Res Psycho 9.wav" compile="0" resource="1" file="Resources/Cabinets/Res Psycho 9.wav"/>
+        <FILE id="CabIR19" name="Res Psycho X.wav" compile="0" resource="1" file="Resources/Cabinets/Res Psycho X.wav"/>
+        <FILE id="CabIR20" name="Res Red Giant 1.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant 1.wav"/>
+        <FILE id="CabIR21" name="Res Red Giant 2.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant 2.wav"/>
+        <FILE id="CabIR22" name="Res Red Giant 3.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant 3.wav"/>
+        <FILE id="CabIR23" name="Res Red Giant 4.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant 4.wav"/>
+        <FILE id="CabIR24" name="Res Red Giant 5.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant 5.wav"/>
+        <FILE id="CabIR25" name="Res Red Giant 6.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant 6.wav"/>
+        <FILE id="CabIR26" name="Res Red Giant 7.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant 7.wav"/>
+        <FILE id="CabIR27" name="Res Red Giant 8.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant 8.wav"/>
+        <FILE id="CabIR28" name="Res Red Giant 9.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant 9.wav"/>
+        <FILE id="CabIR29" name="Res Red Giant X.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant X.wav"/>
+      </GROUP>
+    </GROUP>
   </MAINGROUP>
   <MODULES>
     <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>

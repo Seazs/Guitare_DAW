@@ -1,0 +1,17 @@
+Thanks for downloading The Red Giant Impulse Response Pack!
+
+In the Red Giant IRs folder you'll find 10 WAV files. 
+Simply load these into your IR plugin or modeller.
+
+Signal chain for all captures:
+
+Engl Fireball 25 6L6 power amp into a Zilla 1x12 Fatbaby cab with a Celestion Redback speaker.
+
+1 - 3 | B906 Mic
+4 - 6 | SM48 Mic
+7 - 9 | MPM1000 Mic
+10 -  | Custom blend of IRs 1, 5 and 7
+
+All IRs are 44.1kHz 24bit
+
+Please note this pack is free to share however you wish but is not for resale.

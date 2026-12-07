@@ -1,0 +1,14 @@
+Thanks for downloading The Psycho Impulse Response Pack!
+
+In the Psycho IRs folder you'll find 10 WAV files. 
+Simply load these into your IR plugin or modeller. 
+
+Signal chains for capturing:
+
+1 - 3 | Engl Fireball 25 6L6 Power Amp. PRS MT 1x12 Cab With Seventy 80 Speaker. B906 Mic.
+4 - 6 | Engl Fireball 25 6L6 Power Amp. PRS MT 1x12 Cab With Seventy 80 Speaker. E935 Mic.
+7 - 9 | Engl Fireball 25 6L6 Power Amp. PRS MT 1x12 Cab With Seventy 80 Speaker. MPM1000 Mic.
+
+X is a custom blend of IRs 1 and 7
+
+Please note this pack is free to share however you wish but is not for resale.
