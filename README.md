@@ -1,4 +1,4 @@
-# GuitarFX
+# <img src="imgs/logo/GuitarFX-1C.ico" alt="drawing" width="30"/> GuitarFX
 
 GuitarFX is a JUCE-based Windows desktop guitar effects application. It processes live audio through built-in effects, optional VST3 plugins, and a multi-lane looper.
 
