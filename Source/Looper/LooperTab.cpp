@@ -564,7 +564,11 @@ LooperTabComponent::LooperTabComponent()
 
     loadAutosaveButton.onClick = [this]
     {
-        if (!loadLoopSet(getAutosaveDirectory()))
+        // Autosave.old only exists if the app stopped while swapping in a new copy.
+        const auto autosaveDirectory = getAutosaveDirectory();
+        if (loadLoopSet(autosaveDirectory) || loadLoopSet(autosaveDirectory.getSiblingFile("Autosave.old")))
+            markAutosaveUpToDate();
+        else
             juce::Logger::writeToLog("No valid loop autosave was found.");
     };
     addAndMakeVisible(loadAutosaveButton);
@@ -601,7 +605,12 @@ LooperTabComponent::LooperTabComponent()
     startTimerHz(15);
 }
 
-LooperTabComponent::~LooperTabComponent() = default;
+LooperTabComponent::~LooperTabComponent()
+{
+    // Audio has stopped by now: write anything not saved yet before closing.
+    stopTimer();
+    autosave(true);
+}
 
 void LooperTabComponent::prepareToPlay(double sampleRate, int blockSize)
 {
@@ -725,37 +734,102 @@ void LooperTabComponent::showLoadLoopSetDialog()
     loopLoadWindow->setVisible(true);
 }
 
-void LooperTabComponent::clearAutosave()
+juce::String LooperTabComponent::getAutosaveParameterSignature() const
 {
-    autosaveClearRequested.store(true);
+    juce::String signature;
+    signature << currentTrackCount << '|' << (int) autoTrimCapturedEnabled.load();
+    for (int laneIndex = 0; laneIndex < currentTrackCount; ++laneIndex)
+    {
+        const auto& track = tracks[laneIndex];
+        signature << '|' << track.level.load() << ',' << (int) track.muted.load()
+                  << ',' << track.trimStartPercent.load() << ',' << track.trimEndPercent.load()
+                  << ',' << track.latencyOffset.load();
+    }
+    return signature;
 }
 
-void LooperTabComponent::autosave()
+void LooperTabComponent::markAutosaveUpToDate()
 {
-    if (autosaveClearRequested.exchange(false))
-    {
-        const auto autosaveDirectory = getAutosaveDirectory();
-        if (autosaveDirectory.exists())
-            autosaveDirectory.deleteRecursively();
+    savedAudioRevision = pendingAudioRevision = audioRevision.load();
+    savedParameterSignature = pendingParameterSignature = getAutosaveParameterSignature();
+}
 
-        autosaveHasBeenInitialized = false;
-        autosaveCounter = 0;
+// Writes the audio into a temporary folder and swaps it in, so a valid copy exists at
+// every moment. The first write of a run keeps the previous session as "Autosave.previous".
+bool LooperTabComponent::writeAutosaveAudio()
+{
+    const auto target = getAutosaveDirectory();
+    const auto temp = target.getSiblingFile("Autosave.tmp");
+    const auto old = target.getSiblingFile(autosaveRotatedThisRun ? "Autosave.old" : "Autosave.previous");
+
+    temp.deleteRecursively();
+    if (!saveLoopSet(temp))
+    {
+        temp.deleteRecursively();
+        return false;
     }
 
-    if (!autosaveSaveRequested.exchange(false))
+    old.deleteRecursively();
+    if (target.exists() && !target.moveFileTo(old))
+    {
+        temp.deleteRecursively();
+        return false;
+    }
+
+    if (!temp.moveFileTo(target))
+    {
+        old.moveFileTo(target);
+        return false;
+    }
+
+    if (autosaveRotatedThisRun)
+        old.deleteRecursively();
+    autosaveRotatedThisRun = true;
+    return true;
+}
+
+// Message thread. Saves whenever the loops or their settings changed, once they have
+// been stable for a second (a dragged slider is written once, not 15 times a second).
+void LooperTabComponent::autosave(bool force)
+{
+    if (!force && recordingTrackIndex.load() >= 0)
         return;
 
-    autosaveCounter = 0;
-    bool hasAudio = false;
-    for (int laneIndex = 0; laneIndex < currentTrackCount; ++laneIndex)
-        hasAudio = hasAudio || tracks[laneIndex].recordedSamples.load() > 0;
+    const auto revision = audioRevision.load();
+    const auto parameters = getAutosaveParameterSignature();
+    const bool audioChanged = revision != savedAudioRevision;
+    if (!audioChanged && parameters == savedParameterSignature)
+        return;
 
-    if (hasAudio || autosaveHasBeenInitialized)
+    if (!force)
     {
-        if (!saveLoopSet(getAutosaveDirectory()))
-            juce::Logger::writeToLog("Failed to update loop autosave.");
-        autosaveHasBeenInitialized = true;
+        const auto now = juce::Time::getMillisecondCounter();
+        if (revision != pendingAudioRevision || parameters != pendingParameterSignature)
+        {
+            pendingAudioRevision = revision;
+            pendingParameterSignature = parameters;
+            pendingChangeSeenAt = now;
+            return;
+        }
+
+        if (now - pendingChangeSeenAt < 1000)
+            return;
     }
+
+    // Nothing recorded (after "Clear all", for instance): the last copy is kept.
+    if (getTrackCountReady() > 0)
+    {
+        const bool needsAudio = audioChanged || !getAutosaveDirectory().getChildFile("state.xml").existsAsFile();
+        const bool saved = needsAudio ? writeAutosaveAudio() : saveLoopSet(getAutosaveDirectory(), false);
+        if (!saved)
+        {
+            juce::Logger::writeToLog("Failed to update loop autosave.");
+            return;   // tried again at the next timer tick
+        }
+    }
+
+    savedAudioRevision = pendingAudioRevision = revision;
+    savedParameterSignature = pendingParameterSignature = parameters;
 }
 
 bool LooperTabComponent::writeTrackAudio(const juce::File& file,
@@ -819,7 +893,9 @@ bool LooperTabComponent::readTrackAudio(const juce::File& file, juce::AudioBuffe
     return true;
 }
 
-bool LooperTabComponent::saveLoopSet(const juce::File& directory)
+// Only finished lanes are written: a lane that is still recording is left out.
+// With writeAudio false only state.xml is rewritten (the WAV files must be current).
+bool LooperTabComponent::saveLoopSet(const juce::File& directory, bool writeAudio)
 {
     if (!directory.createDirectory())
         return false;
@@ -836,7 +912,7 @@ bool LooperTabComponent::saveLoopSet(const juce::File& directory)
         for (int laneIndex = 0; laneIndex < currentTrackCount; ++laneIndex)
         {
             const auto& track = tracks[laneIndex];
-            const int sampleCount = juce::jmax(0, track.recordedSamples.load());
+            const int sampleCount = track.ready.load() ? juce::jmax(0, track.recordedSamples.load()) : 0;
             sampleCounts[laneIndex] = sampleCount;
 
             auto trackXml = std::make_unique<juce::XmlElement>("TRACK");
@@ -849,7 +925,7 @@ bool LooperTabComponent::saveLoopSet(const juce::File& directory)
             trackXml->setAttribute("latencyMs", 1000.0 * track.latencyOffset.load() / currentSampleRate);
             stateXml->addChildElement(trackXml.release());
 
-            if (sampleCount > 0 && track.buffer.getNumChannels() > 0)
+            if (writeAudio && sampleCount > 0 && track.buffer.getNumChannels() > 0)
             {
                 snapshots[laneIndex].setSize(track.buffer.getNumChannels(), sampleCount);
                 snapshots[laneIndex].clear();
@@ -859,6 +935,9 @@ bool LooperTabComponent::saveLoopSet(const juce::File& directory)
             }
         }
     }
+
+    if (!writeAudio)
+        return directory.getChildFile("state.xml").replaceWithText(stateXml->toString());
 
     for (int laneIndex = 0; laneIndex < currentTrackCount; ++laneIndex)
     {
@@ -957,7 +1036,7 @@ bool LooperTabComponent::loadLoopSet(const juce::File& directory)
     lastLayerIndex.store(-1);
     recalculateMasterLoop();
     refreshLaneUi();
-    autosaveHasBeenInitialized = true;
+    audioRevision.fetch_add(1);
     return true;
 }
 
@@ -1139,7 +1218,7 @@ void LooperTabComponent::resized()
 
 void LooperTabComponent::timerCallback()
 {
-    autosave();
+    autosave(false);
     refreshLaneUi();
     const bool masterReady = masterTrackIndex.load() >= 0
         && tracks[masterTrackIndex.load()].ready.load();
@@ -1402,7 +1481,6 @@ void LooperTabComponent::handleClearCommand()
 
 void LooperTabComponent::startFirstRecording()
 {
-    clearAutosave();
     clearTrack(0);
     transportMode.store(static_cast<int>(TransportMode::FirstRecording));
     masterTrackIndex.store(0);
@@ -1420,7 +1498,6 @@ void LooperTabComponent::armNextRecording()
     if (nextTrackIndex < 0)
         return;
 
-    clearAutosave();
     armedTrackIndex.store(nextTrackIndex);
 }
 
@@ -1480,7 +1557,7 @@ void LooperTabComponent::finalizeRecordingTrack(int trackIndex)
         masterTimelinePosition.store(0);
     }
 
-    autosaveSaveRequested.store(true);
+    audioRevision.fetch_add(1);
     recordingTrackIndex.store(-1);
     armedTrackIndex.store(-1);
 
@@ -1525,7 +1602,8 @@ void LooperTabComponent::clearTrack(int trackIndex)
     const juce::ScopedLock lock(trackBufferLock);
     auto& track = tracks[trackIndex];
     const bool wasMaster = (masterTrackIndex.load() == trackIndex);
-    autosaveHasBeenInitialized = autosaveHasBeenInitialized || track.recordedSamples.load() > 0;
+    if (track.ready.load() || track.recordedSamples.load() > 0)
+        audioRevision.fetch_add(1);
 
     // The buffer keeps its memory: this can run on the audio thread, which must not free it.
     track.recordedSamples.store(0);
@@ -1631,6 +1709,7 @@ void LooperTabComponent::removeTrack(int trackIndex)
         --currentTrackCount;
     }
 
+    audioRevision.fetch_add(1);   // the lanes below moved: their WAV files are renumbered
     setTrackCount(currentTrackCount);
 }
 

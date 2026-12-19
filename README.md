@@ -74,13 +74,13 @@ The Looper tab supports up to ten lanes:
 - Use **Audition seam** to repeatedly hear the trimmed loop's ending followed by its beginning; choose a 250 ms, 500 ms, 1 second, or 2 second preview.
 - Add lanes with **+ Lane**.
 - **MIDI** links a pad, key or footswitch to Record, Stop, Undo layer, Clear all, or muting a lane. Choose the control, then press the pad within 20 seconds. Clear all needs two presses within 2 seconds.
-- Loop audio is autosaved approximately every two seconds while a loop exists.
-- Use **Load autosave** to restore the most recent recovery copy after restarting.
+- The looper is autosaved about a second after any change (a finished recording, undo, lane removal, level, mute, trim) and when the app closes. A lane still recording is not saved.
+- Use **Load autosave** to restore the most recent recovery copy after restarting. The copy from the previous session is kept as `Autosave.previous` and can be opened with **Load set**.
 - Use **Save folder** to choose and view the default song library folder.
 - Use **Save set** to enter a song name; each song is stored in its own folder inside the library.
 - Use **Load set** to choose from the saved songs in the library.
 
-Loop sets contain a `state.xml` metadata file and one 32-bit floating-point WAV file per populated lane. The automatic recovery copy is stored in an `Autosave` folder inside the selected song library. Starting a new recording invalidates the previous autosave so it cannot be mistaken for the new session.
+Loop sets contain a `state.xml` metadata file and one 32-bit floating-point WAV file per populated lane. The automatic recovery copy is stored in an `Autosave` folder inside the selected song library. It is written to a temporary folder first and then swapped in, so a valid copy always exists. **Clear all** does not touch it: the last copy stays until something new is recorded.
 
 The application saves audio-device settings, tracks (effects and their settings), and looper lane settings in a JUCE XML state file under the user application-data directory. It is saved every minute and when the app closes.
 

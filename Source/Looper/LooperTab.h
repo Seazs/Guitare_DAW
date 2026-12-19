@@ -44,7 +44,7 @@ public:
 
     std::unique_ptr<juce::XmlElement> createStateXml() const;
     void restoreStateFromXml(const juce::XmlElement& stateXml);
-    bool saveLoopSet(const juce::File& directory);
+    bool saveLoopSet(const juce::File& directory, bool writeAudio = true);
     bool loadLoopSet(const juce::File& directory);
     juce::File getAutosaveDirectory() const;
     void setTrackCount(int trackCount);
@@ -69,11 +69,13 @@ private:
     friend class LaneComponent;
 
     void timerCallback() override;
-    void autosave();
+    void autosave(bool force);
+    bool writeAutosaveAudio();
+    juce::String getAutosaveParameterSignature() const;
+    void markAutosaveUpToDate();
     void chooseLoopDirectory();
     void saveNamedLoopSet();
     void showLoadLoopSetDialog();
-    void clearAutosave();
     void pressRecord();
     void undoLastLayer();
     void askClearAll();
@@ -171,10 +173,15 @@ private:
     int currentBlockSize = 128;
     int currentChannelCount = 2;
     int currentTrackCount = 0;
-    int autosaveCounter = 0;
-    bool autosaveHasBeenInitialized = false;
-    std::atomic<bool> autosaveClearRequested { false };
-    std::atomic<bool> autosaveSaveRequested { false };
+    // Autosave. Audio changes bump audioRevision (any thread); parameters are compared
+    // through a text signature. The message thread writes once the state has settled.
+    std::atomic<juce::uint32> audioRevision { 0 };
+    juce::uint32 savedAudioRevision = 0;
+    juce::String savedParameterSignature;
+    juce::uint32 pendingAudioRevision = 0;
+    juce::String pendingParameterSignature;
+    juce::uint32 pendingChangeSeenAt = 0;
+    bool autosaveRotatedThisRun = false;
     juce::File defaultLoopDirectory;
 
 
