@@ -15,8 +15,12 @@ public:
     void process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override;
     void releaseResources() override {}
     void reset() override;
+    std::unique_ptr<juce::Component> createExtraEditor() override;
 
 private:
+    static std::array<BiquadCoefficients, 4> makeBands(float sampleRate, const std::array<float, 4>& gainsDb);
+    std::array<float, 4> getGains() const { return { low.get(), lowMid.get(), highMid.get(), high.get() }; }
+
     EffectParameter& low = addParameter("low", "100 Hz", -12.0f, 12.0f, 0.5f, 0.0f, " dB");
     EffectParameter& lowMid = addParameter("lowMid", "400 Hz", -12.0f, 12.0f, 0.5f, 0.0f, " dB");
     EffectParameter& highMid = addParameter("highMid", "1.6 kHz", -12.0f, 12.0f, 0.5f, 0.0f, " dB");

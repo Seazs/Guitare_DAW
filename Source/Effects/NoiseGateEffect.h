@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectBase.h"
+#include "EffectDsp.h"
 
 class NoiseGateEffect : public EffectBase
 {
@@ -11,6 +12,7 @@ public:
     void process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override;
     void releaseResources() override;
     void reset() override;
+    std::unique_ptr<juce::Component> createExtraEditor() override;
 
 private:
     EffectParameter& threshold = addParameter("threshold", "Threshold", -90.0f, 0.0f, 0.5f, -55.0f, " dB");
@@ -19,6 +21,7 @@ private:
     double currentSampleRate = 44100.0;
     float envelope = 0.0f;
     float gain = 0.0f;
+    PeakHold inputPeak, openAmount;     // for the picture
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NoiseGateEffect)
 

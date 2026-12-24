@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectBase.h"
+#include "EffectDsp.h"
 
 // Evens out the level: loud notes are turned down, then everything is brought back up.
 class CompressorEffect : public EffectBase
@@ -15,10 +16,20 @@ public:
     void releaseResources() override {}
     void reset() override { reductionDb = 0.0f; }
 
-    // UI: how much the level is turned down now, in dB (positive)
-    float getReduction() const { return currentReduction.load(); }
+    std::unique_ptr<juce::Component> createExtraEditor() override;
+
+    // UI. How much the level is turned down, in dB (positive), and the input peak.
+    PeakHold reductionPeak, inputPeak;
+
+    // Where a level should end up, in dB, once the attack is over
+    float getOutputLevel(float inputDb) const;
+    // The same with a known reduction: adds makeup and mix
+    float applyReduction(float inputDb, float reduction) const;
 
 private:
+    // Soft knee. "over" is the level above the threshold, in dB.
+    static float getTargetReduction(float over, float slope);
+
     EffectParameter& threshold = addParameter("threshold", "Threshold", -60.0f, 0.0f, 0.5f, -24.0f, " dB");
     EffectParameter& ratio = addParameter("ratio", "Ratio", 1.0f, 20.0f, 0.1f, 4.0f, ":1");
     EffectParameter& attack = addParameter("attack", "Attack", 0.5f, 100.0f, 0.5f, 8.0f, " ms");
@@ -28,7 +39,6 @@ private:
 
     double sampleRate = 44100.0;
     float reductionDb = 0.0f;
-    std::atomic<float> currentReduction { 0.0f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CompressorEffect)
 };

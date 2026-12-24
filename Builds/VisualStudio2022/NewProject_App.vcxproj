@@ -3025,6 +3025,7 @@
     <ClInclude Include="..\..\Source\Effects\CompressorEffect.h" />
     <ClInclude Include="..\..\Source\Effects\ChorusEffect.h" />
     <ClInclude Include="..\..\Source\Effects\EffectDsp.h" />
+    <ClInclude Include="..\..\Source\Effects\EffectVisuals.h" />
     <ClInclude Include="..\..\Source\MainComponent.h" />
     <ClInclude Include="..\..\Source\TunerComponent.h" />
     <ClInclude Include="..\..\Source\VST\VSTEffect.h" />

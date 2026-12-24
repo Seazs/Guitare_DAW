@@ -16,9 +16,14 @@ public:
     void process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override;
     void releaseResources() override {}
     void reset() override;
+    std::unique_ptr<juce::Component> createExtraEditor() override;
 
 private:
     void updateTone();
+    int getVoice() const { return juce::jlimit(0, 2, juce::roundToInt(voice.get())); }
+
+    // In the order of the signal: tighten, bass, middle, treble, presence, fizz
+    std::array<BiquadCoefficients, 6> makeToneFilters(float sampleRate) const;
 
     EffectParameter& voice = addChoice("voice", "Voice", { "Clean", "Crunch", "Lead" }, 1);
     EffectParameter& gain = addParameter("gain", "Gain", 0.0f, 10.0f, 0.1f, 5.0f);

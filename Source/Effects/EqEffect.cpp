@@ -1,4 +1,24 @@
 #include "EqEffect.h"
+#include "EffectVisuals.h"
+
+std::array<BiquadCoefficients, 4> EqEffect::makeBands(float sr, const std::array<float, 4>& gainsDb)
+{
+    using AC = juce::dsp::IIR::ArrayCoefficients<float>;
+    const auto g = [](float db) { return juce::Decibels::decibelsToGain(db); };
+    return { AC::makeLowShelf(sr, 100.0f, 0.7f, g(gainsDb[0])),
+             AC::makePeakFilter(sr, 400.0f, 1.0f, g(gainsDb[1])),
+             AC::makePeakFilter(sr, 1600.0f, 1.0f, g(gainsDb[2])),
+             AC::makeHighShelf(sr, 5000.0f, 0.7f, g(gainsDb[3])) };
+}
+
+std::unique_ptr<juce::Component> EqEffect::createExtraEditor()
+{
+    return std::make_unique<FrequencyResponseView>(*this, 18.0f, [this]
+    {
+        const auto filters = makeBands(FrequencyResponseView::displayRate, getGains());
+        return FrequencyResponseView::Response { { filters.begin(), filters.end() }, level.get() };
+    });
+}
 
 void EqEffect::prepareToPlay(double newSampleRate, int)
 {
@@ -21,17 +41,13 @@ void EqEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int nu
     if (!isEnabled())
         return;
 
-    using AC = juce::dsp::IIR::ArrayCoefficients<float>;
-    const std::array<float, 4> gains { low.get(), lowMid.get(), highMid.get(), high.get() };
+    const auto gains = getGains();
     if (gains != lastGains)
     {
         lastGains = gains;
-        const float sr = (float) sampleRate;
-        const auto g = [](float db) { return juce::Decibels::decibelsToGain(db); };
-        bands[0].set(AC::makeLowShelf(sr, 100.0f, 0.7f, g(gains[0])));
-        bands[1].set(AC::makePeakFilter(sr, 400.0f, 1.0f, g(gains[1])));
-        bands[2].set(AC::makePeakFilter(sr, 1600.0f, 1.0f, g(gains[2])));
-        bands[3].set(AC::makeHighShelf(sr, 5000.0f, 0.7f, g(gains[3])));
+        const auto coefficients = makeBands((float) sampleRate, gains);
+        for (size_t i = 0; i < coefficients.size(); ++i)
+            bands[i].set(coefficients[i]);
     }
 
     for (auto& band : bands)

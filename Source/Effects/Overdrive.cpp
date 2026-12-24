@@ -1,4 +1,5 @@
 #include "Overdrive.h"
+#include "EffectVisuals.h"
 
 void OverdriveEffect::prepareToPlay(double /*sampleRate*/, int /*blockSize*/)
 {
@@ -56,6 +57,39 @@ float asymmetricClip(float x)
         return std::tanh(x * 0.5f) * 2.0f;
 }
 
+float OverdriveEffect::shape(float dry, int clippingType, float mix)
+{
+    // Drive: amplify signal BEFORE clipping (1x to 50x gain)
+    const float driven = dry * (1.0f + (mix * 49.0f));
+
+    float clipped = 0.0f;
+    if (clippingType == 1)
+        clipped = twoStageQuadraticClip(driven);
+    else if (clippingType == 2)
+        clipped = tanhClip(driven);
+    else if (clippingType == 3)
+        clipped = atanClip(driven);
+    else if (clippingType == 4)
+        clipped = cubicClip(driven);
+    else if (clippingType == 5)
+        clipped = hardClip(driven);
+    else if (clippingType == 6)
+        clipped = asymmetricClip(driven);
+
+    // Output level compensation (clipping makes it louder)
+    const float outputGain = 0.7f;
+    return (dry * (1.0f - mix) + clipped * mix) * outputGain;
+}
+
+std::unique_ptr<juce::Component> OverdriveEffect::createExtraEditor()
+{
+    // The asymmetric type reaches -1.4.
+    return std::make_unique<ClippingCurveView>(*this, inputPeak, 1.5f, [this](float x)
+    {
+        return shape(x, juce::roundToInt(clipping.get()) + 1, intensity.get());
+    });
+}
+
 void OverdriveEffect::process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
 {
     if (!isEnabled())
@@ -63,40 +97,14 @@ void OverdriveEffect::process(juce::AudioBuffer<float>& buffer, int startSample,
 
     const int clippingType = juce::roundToInt(clipping.get()) + 1;
     const float mix = juce::jlimit(0.0f, 1.0f, intensity.get());
-
-    // Drive: amplify signal BEFORE clipping (1x to 50x gain)
-    const float drive = 1.0f + (mix * 49.0f);
-
-    // Output level compensation (clipping makes it louder)
-    const float outputGain = 0.7f;
+    inputPeak.push(buffer.getMagnitude(startSample, numSamples));
 
     for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
     {
         auto* samples = buffer.getWritePointer(channel, startSample);
 
         for (int i = 0; i < numSamples; ++i)
-        {
-            const float dry = samples[i];
-
-            // Apply drive (this pushes the signal into the clipping region!)
-            const float driven = dry * drive;
-            float clipped = 0.0f;
-            if (clippingType == 1)
-                clipped = twoStageQuadraticClip(driven);
-            else if (clippingType == 2)
-                clipped = tanhClip(driven);
-            else if (clippingType == 3)
-                clipped = atanClip(driven);
-            else if (clippingType == 4)
-                clipped = cubicClip(driven);
-            else if (clippingType == 5)
-                clipped = hardClip(driven);
-            else if (clippingType == 6)
-                clipped = asymmetricClip(driven);
-
-            // Mix dry and wet signals
-            samples[i] = (dry * (1.0f - mix) + clipped * mix) * outputGain;
-        }
+            samples[i] = shape(samples[i], clippingType, mix);
     }
 }
 

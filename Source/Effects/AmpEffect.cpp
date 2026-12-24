@@ -1,4 +1,5 @@
 #include "AmpEffect.h"
+#include "EffectVisuals.h"
 #include <cmath>
 
 namespace
@@ -46,23 +47,42 @@ void AmpEffect::reset()
     interStage.fill(0.0f);
 }
 
-void AmpEffect::updateTone()
+std::array<BiquadCoefficients, 6> AmpEffect::makeToneFilters(float sr) const
 {
     using AC = juce::dsp::IIR::ArrayCoefficients<float>;
-    const int v = juce::jlimit(0, 2, juce::roundToInt(voice.get()));
+    const auto g = [](float db) { return juce::Decibels::decibelsToGain(db); };
+    return { AC::makeHighPass(sr, getVoice() == 2 ? 110.0f : 75.0f, 0.7f),
+             AC::makeLowShelf(sr, 110.0f, 0.7f, g(toneToDecibels(bass.get()))),
+             // Many amps scoop the middle a little: the knob is centred slightly below flat.
+             AC::makePeakFilter(sr, 650.0f, 0.8f, g(toneToDecibels(middle.get()) - 2.0f)),
+             AC::makeHighShelf(sr, 2600.0f, 0.7f, g(toneToDecibels(treble.get()))),
+             AC::makeHighShelf(sr, 5000.0f, 0.7f, g(toneToDecibels(presence.get()) * 0.75f)),
+             AC::makeLowPass(sr, juce::jmin(sr * 0.45f, 9500.0f), 0.7f) };
+}
+
+std::unique_ptr<juce::Component> AmpEffect::createExtraEditor()
+{
+    auto view = std::make_unique<FrequencyResponseView>(*this, 24.0f, [this]
+    {
+        const auto filters = makeToneFilters(FrequencyResponseView::displayRate);
+        return FrequencyResponseView::Response { { filters.begin(), filters.end() }, 0.0f };
+    });
+    view->setTooltip("Tone of the amp: Bass, Middle, Treble and Presence, without gain and master");
+    return view;
+}
+
+void AmpEffect::updateTone()
+{
+    const int v = getVoice();
     const std::array<float, 6> tone { (float) v, bass.get(), middle.get(), treble.get(), presence.get(), 0.0f };
 
     if (tone != lastTone)
     {
         lastTone = tone;
-        const float sr = (float) sampleRate;
-        tighten.set(AC::makeHighPass(sr, v == 2 ? 110.0f : 75.0f, 0.7f));
-        bassFilter.set(AC::makeLowShelf(sr, 110.0f, 0.7f, juce::Decibels::decibelsToGain(toneToDecibels(bass.get()))));
-        // Many amps scoop the middle a little: the knob is centred slightly below flat.
-        middleFilter.set(AC::makePeakFilter(sr, 650.0f, 0.8f, juce::Decibels::decibelsToGain(toneToDecibels(middle.get()) - 2.0f)));
-        trebleFilter.set(AC::makeHighShelf(sr, 2600.0f, 0.7f, juce::Decibels::decibelsToGain(toneToDecibels(treble.get()))));
-        presenceFilter.set(AC::makeHighShelf(sr, 5000.0f, 0.7f, juce::Decibels::decibelsToGain(toneToDecibels(presence.get()) * 0.75f)));
-        fizz.set(AC::makeLowPass(sr, juce::jmin(sr * 0.45f, 9500.0f), 0.7f));
+        const auto coefficients = makeToneFilters((float) sampleRate);
+        size_t i = 0;
+        for (auto* filter : { &tighten, &bassFilter, &middleFilter, &trebleFilter, &presenceFilter, &fizz })
+            filter->set(coefficients[i++]);
     }
 
     const float driveDb = juce::jmap(gain.get() / 10.0f, driveRange[v][0], driveRange[v][1]);

@@ -43,6 +43,7 @@
         <FILE id="E1fx22" name="ChorusEffect.cpp" compile="1" resource="0" file="Source/Effects/ChorusEffect.cpp"/>
         <FILE id="E1fx23" name="ChorusEffect.h" compile="0" resource="0" file="Source/Effects/ChorusEffect.h"/>
         <FILE id="E1fx24" name="EffectDsp.h" compile="0" resource="0" file="Source/Effects/EffectDsp.h"/>
+        <FILE id="E1fx25" name="EffectVisuals.h" compile="0" resource="0" file="Source/Effects/EffectVisuals.h"/>
       </GROUP>
       <GROUP id="{5B1C7C10-0000-4000-8000-000000000001}" name="Looper">
         <FILE id="L2fx00" name="LooperTab.cpp" compile="1" resource="0" file="Source/Looper/LooperTab.cpp"/>

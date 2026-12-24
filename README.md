@@ -32,6 +32,13 @@ Built-in pedals: Noise Gate, Compressor, Overdrive, Distortion, Amp, Cabinet, EQ
 - **Compressor**: threshold, ratio, attack, release, makeup gain and a dry/wet mix.
 - **Chorus**: rate, depth and mix.
 
+Some pedals show a picture next to their knobs:
+
+- **EQ** and **Amp**: the level of each frequency.
+- **Compressor**: input against output level, the current level, and how much is turned down.
+- **Noise Gate**: the input level of the last seconds, the threshold, and whether the gate is open.
+- **Overdrive** and **Distortion**: the clipping curve; the thick part is what you are playing now.
+
 ### Tuner and CPU meter
 
 - The small tuner at the bottom left shows the note you play. Click it, or press **T**, for the full-screen tuner. **Esc** or a click closes it.

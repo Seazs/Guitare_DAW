@@ -7841,6 +7841,9 @@
     <ClInclude Include="..\..\Source\Effects\EffectDsp.h">
       <Filter>NewProject\effects</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\EffectVisuals.h">
+      <Filter>NewProject\effects</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Source\VST\VSTEffect.h">
       <Filter>NewProject\vst</Filter>
     </ClInclude>

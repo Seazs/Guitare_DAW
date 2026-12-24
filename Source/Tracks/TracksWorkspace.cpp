@@ -805,7 +805,9 @@ public:
         int wanted = 0;
         for (auto& control : controls)
             wanted += (control->slider != nullptr ? 116 : 220) + 12;
-        const float fit = wanted > area.getWidth() ? (float) area.getWidth() / (float) wanted : 1.0f;
+        const int extraWidth = extra != nullptr ? juce::jlimit(200, 290, area.getWidth() - wanted) : 0;
+        const int available = area.getWidth() - extraWidth;
+        const float fit = wanted > available ? (float) available / (float) wanted : 1.0f;
 
         for (auto& control : controls)
         {
@@ -820,7 +822,7 @@ public:
         }
 
         if (extra != nullptr)
-            extra->setBounds(area.removeFromLeft(290).withTrimmedTop(20));
+            extra->setBounds(area.removeFromLeft(extraWidth).withTrimmedTop(20));
     }
 
 private:
