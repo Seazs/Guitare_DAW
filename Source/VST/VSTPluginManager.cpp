@@ -2,6 +2,47 @@
 #include <algorithm>
 #include <vector>
 
+#if JUCE_WINDOWS
+extern "C" __declspec(dllimport) int __stdcall SetDllDirectoryW(const wchar_t* pathName);
+#endif
+
+namespace
+{
+// JUCE loads a plugin with LoadLibrary on its full path, and Windows then looks for the
+// plugin's own DLLs next to the application, not next to the plugin. Plugins that ship
+// their DLLs inside the bundle (Contents/x86_64-win) fail to load unless that folder is
+// added to the search while the plugin is loaded.
+class PluginDllSearchScope
+{
+public:
+    explicit PluginDllSearchScope(const juce::String& pluginPath)
+    {
+#if JUCE_WINDOWS
+        juce::File plugin(pluginPath);
+        auto binaryFolder = plugin.isDirectory() ? plugin.getChildFile("Contents").getChildFile("x86_64-win")
+                                                 : plugin.getParentDirectory();
+        if (binaryFolder.isDirectory())
+            active = SetDllDirectoryW(binaryFolder.getFullPathName().toWideCharPointer()) != 0;
+#else
+        juce::ignoreUnused(pluginPath);
+#endif
+    }
+
+    ~PluginDllSearchScope()
+    {
+#if JUCE_WINDOWS
+        if (active)
+            SetDllDirectoryW(nullptr);
+#endif
+    }
+
+private:
+    bool active = false;
+
+    JUCE_DECLARE_NON_COPYABLE(PluginDllSearchScope)
+};
+}
+
 VSTPluginManager::VSTPluginManager()
 {
 #if JUCE_PLUGINHOST_VST3
@@ -20,17 +61,19 @@ void VSTPluginManager::scanForPlugins(const juce::StringArray& paths)
             if (type.pluginFormatName == format->getName() && !format->doesPluginStillExist(type))
                 knownPlugins.removeType(type);
 
-        juce::PluginDirectoryScanner scanner(
-            knownPlugins,
-            *format,
-            juce::FileSearchPath(paths.joinIntoString(";")),
-            true,
-            juce::File());
+        // Each file is scanned here rather than by juce::PluginDirectoryScanner so that
+        // the plugin's folder can be added to the DLL search while it is loaded.
+        const auto files = format->searchPathsForPlugins(
+            juce::FileSearchPath(paths.joinIntoString(";")), true, false);
 
-        juce::String pluginName;
-        while (scanner.scanNextFile(true, pluginName))
+        for (const auto& file : files)
         {
+            PluginDllSearchScope dllSearch(file);
+            juce::OwnedArray<juce::PluginDescription> found;
+            knownPlugins.scanAndAddFile(file, true, found, *format);
         }
+
+        knownPlugins.scanFinished();
     }
 }
 
@@ -119,6 +162,7 @@ std::unique_ptr<juce::AudioPluginInstance> VSTPluginManager::createPluginInstanc
     int blockSize,
     juce::String& errorMessage)
 {
+    PluginDllSearchScope dllSearch(description.fileOrIdentifier);
     return formatManager.createPluginInstance(
         description,
         sampleRate,
