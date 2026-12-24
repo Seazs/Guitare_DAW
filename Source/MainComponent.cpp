@@ -196,7 +196,8 @@ MainComponent::MainComponent()
     setupLoopTab();
 
     // Practice tab
-    practiceTab = std::make_unique<PracticeTab>(getDataDirectory().getChildFile("practice.xml"));
+    practiceTab = std::make_unique<PracticeTab>(getDataDirectory().getChildFile("practice.xml"), engine.clock);
+    practiceTab->setTempoLockCheck([this] { return looperTabComponent->isTempoLocked(); });
     tabs.addTab("Practice", UiStyle::background, practiceTab.get(), false);
 
     engine.looperBeginCallback = [this] { looperTabComponent->beginBlock(); };
@@ -204,6 +205,7 @@ MainComponent::MainComponent()
     {
         looperTabComponent->process(buffer, 0, numSamples);
     };
+    engine.bandCallback = [this](juce::AudioBuffer<float>& buffer, int numSamples) { practiceTab->renderBand(buffer, numSamples); };
     engine.tunerCallback = [this](const juce::AudioBuffer<float>& buffer, int numSamples)
     {
         tunerComponent.pushSamples(buffer, 0, numSamples);

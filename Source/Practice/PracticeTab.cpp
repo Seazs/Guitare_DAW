@@ -11,7 +11,7 @@ namespace
     juce::String utf8(const std::string& text) { return juce::String::fromUTF8(text.c_str()); }
 }
 
-PracticeTab::PracticeTab(const juce::File& file) : progressFile(file)
+PracticeTab::PracticeTab(const juce::File& file, TempoClock& tempoClock) : progressFile(file), clock(tempoClock)
 {
     UiStyle::setupTitle(titleLabel, "Practice");
     addAndMakeVisible(titleLabel);
@@ -19,15 +19,17 @@ PracticeTab::PracticeTab(const juce::File& file) : progressFile(file)
     UiStyle::setThemeColour(hintLabel, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(hintLabel);
 
-    for (auto* button : { &exploreButton, &quizButton })
+    for (auto* button : { &exploreButton, &quizButton, &jamButton })
     {
         button->setClickingTogglesState(true);
         button->setRadioGroupId(1003);
         button->setWantsKeyboardFocus(false);
         addAndMakeVisible(button);
     }
-    exploreButton.onClick = [this] { if (exploreButton.getToggleState()) showMode(false); };
-    quizButton.onClick = [this] { if (quizButton.getToggleState()) showMode(true); };
+    exploreButton.onClick = [this] { if (exploreButton.getToggleState()) showMode(Mode::explore); };
+    quizButton.onClick = [this] { if (quizButton.getToggleState()) showMode(Mode::quiz); };
+    jamButton.onClick = [this] { if (jamButton.getToggleState()) showMode(Mode::jam); };
+    jamButton.setTooltip("Improvise over a chord grid, with a band");
 
     namingBox.addItem("C D E", 1);
     namingBox.addItem(utf8("Do R\xc3\xa9 Mi"), 2);
@@ -85,6 +87,7 @@ PracticeTab::PracticeTab(const juce::File& file) : progressFile(file)
 
     board.onFretClicked = [this](int string, int fret) { fretClicked(string, fret); };
     addAndMakeVisible(board);
+    addChildComponent(jam);
 
     // A minor pentatonic, until the saved choices are read
     namingBox.setSelectedId(1, juce::dontSendNotification);
@@ -101,7 +104,7 @@ PracticeTab::PracticeTab(const juce::File& file) : progressFile(file)
     positionBox.onChange = [this] { positionId = juce::jmax(1, positionBox.getSelectedId()); updateBoard(); };
 
     updateControls();
-    showMode(false);
+    showMode(Mode::explore);
 }
 
 PracticeTab::~PracticeTab()
@@ -128,6 +131,7 @@ void PracticeTab::updateControls()
     naming = namingBox.getSelectedId() == 2 ? Theory::Naming::solfege : Theory::Naming::letters;
     quiz.naturalsOnly = notesBox.getSelectedId() != 2;
     board.setNaming(naming);
+    jam.setNaming(naming);
 
     // The box forgets its selection when the text of the selected item changes.
     const int root = rootPitch();
@@ -151,23 +155,28 @@ void PracticeTab::updateControls()
     updateBoard();
 }
 
-void PracticeTab::showMode(bool shouldShowQuiz)
+void PracticeTab::showMode(Mode newMode)
 {
-    quizMode = shouldShowQuiz;
-    exploreButton.setToggleState(!quizMode, juce::dontSendNotification);
-    quizButton.setToggleState(quizMode, juce::dontSendNotification);
-    if (!quizMode && quizRunning())
+    mode = newMode;
+    exploreButton.setToggleState(mode == Mode::explore, juce::dontSendNotification);
+    quizButton.setToggleState(mode == Mode::quiz, juce::dontSendNotification);
+    jamButton.setToggleState(mode == Mode::jam, juce::dontSendNotification);
+    if (mode != Mode::quiz && quizRunning())
         stopQuiz();
 
     for (auto* c : std::initializer_list<juce::Component*> { &rootBox, &shapeBox, &positionBox, &labelBox })
-        c->setVisible(!quizMode);
+        c->setVisible(mode == Mode::explore);
     for (auto* c : std::initializer_list<juce::Component*> { &notesBox, &startButton, &showButton })
-        c->setVisible(quizMode);
+        c->setVisible(mode == Mode::quiz);
     for (auto* button : stringButtons)
-        button->setVisible(quizMode);
+        button->setVisible(mode == Mode::quiz);
+    board.setVisible(mode != Mode::jam);
+    jam.setVisible(mode == Mode::jam);
+    jam.setPlayedMidi(shownMidi);
 
-    hintLabel.setText(quizMode ? "Find the note on your guitar, or click it on the neck"
-                               : "Play a note to see it on the neck. Click a note to make it the root", juce::dontSendNotification);
+    hintLabel.setText(mode == Mode::explore ? "Play a note to see it on the neck. Click a note to make it the root"
+                    : mode == Mode::quiz    ? "Find the note on your guitar, or click it on the neck"
+                                            : "Type the chords, press Play and improvise", juce::dontSendNotification);
     updateBoard();
 }
 
@@ -176,10 +185,10 @@ void PracticeTab::updateBoard()
     std::vector<FretboardView::Mark> marks;
     using Style = FretboardView::Style;
 
-    board.setHighlightedString(quizMode && quizRunning() ? question.string : -1);
-    board.setPlayedMidi(quizMode ? -1 : shownMidi);
+    board.setHighlightedString(quizRunning() ? question.string : -1);
+    board.setPlayedMidi(mode == Mode::explore ? shownMidi : -1);
 
-    if (!quizMode)
+    if (mode != Mode::quiz)
     {
         const auto& chosen = shape();
         const auto root = Theory::chooseRoot(rootPitch(), chosen);
@@ -238,7 +247,7 @@ void PracticeTab::updateBoard()
 
 void PracticeTab::fretClicked(int string, int fret)
 {
-    if (!quizMode)
+    if (mode != Mode::quiz)
     {
         rootBox.setSelectedId(Theory::mod12(Theory::midiAt(string, fret)) + 1);
         return;
@@ -283,6 +292,12 @@ void PracticeTab::pushSamples(const juce::AudioBuffer<float>& buffer, int numSam
     const auto scope = fifo.write(juce::jmin(numSamples, fifo.getFreeSpace()));
     std::copy_n(source, scope.blockSize1, fifoData.data() + scope.startIndex1);
     std::copy_n(source + scope.blockSize1, scope.blockSize2, fifoData.data() + scope.startIndex2);
+}
+
+void PracticeTab::renderBand(juce::AudioBuffer<float>& buffer, int numSamples)
+{
+    band.render(buffer.getWritePointer(0), buffer.getWritePointer(1), numSamples, inputRate.load(),
+                clock.getPpq(), clock.getSamplesPerBeat(), clock.isRunning());
 }
 
 void PracticeTab::listen()
@@ -330,11 +345,12 @@ void PracticeTab::timerCallback()
     const int before = shownMidi;
     listen();
 
-    if (!quizMode)
+    if (mode != Mode::quiz)
     {
         if (shownMidi != before)
         {
             board.setPlayedMidi(shownMidi);
+            jam.setPlayedMidi(shownMidi);
             repaint(infoArea);
         }
         return;
@@ -437,12 +453,14 @@ void PracticeTab::finishQuestion(bool shownByApp)
 void PracticeTab::paint(juce::Graphics& g)
 {
     g.fillAll(UiStyle::background);
+    if (mode == Mode::jam)
+        return;     // It draws its own cards
     UiStyle::drawCard(g, controlArea);
     UiStyle::drawCard(g, boardArea);
     UiStyle::drawCard(g, infoArea);
 
     const auto area = infoArea.reduced(20, 14);
-    if (quizMode)
+    if (mode == Mode::quiz)
         paintQuiz(g, area);
     else
         paintExplore(g, area);
@@ -551,12 +569,15 @@ void PracticeTab::resized()
     titleLabel.setBounds(header.removeFromLeft(105));
     namingBox.setBounds(header.removeFromRight(110).reduced(0, 6));
     header.removeFromRight(8);
+    jamButton.setBounds(header.removeFromRight(60).reduced(0, 6));
+    header.removeFromRight(6);
     quizButton.setBounds(header.removeFromRight(120).reduced(0, 6));
     header.removeFromRight(6);
     exploreButton.setBounds(header.removeFromRight(140).reduced(0, 6));
     hintLabel.setBounds(header.withTrimmedRight(8));
     hintLabel.setMinimumHorizontalScale(0.7f);
     area.removeFromTop(4);
+    jam.setBounds(area);
 
     controlArea = area.removeFromTop(54);
     area.removeFromTop(10);
@@ -603,6 +624,8 @@ void PracticeTab::loadProgress()
     restore(notesBox, "notes");
     positionId = juce::jlimit(1, 6, xml->getIntAttribute("position", 1));
 
+    jam.loadFrom(*xml);
+
     const int strings = xml->getIntAttribute("strings", 63) & 63;
     for (int s = 0; s < Theory::numStrings; ++s)
         quiz.stringsUsed[(size_t) s] = strings == 0 || (strings & (1 << s)) != 0;
@@ -628,6 +651,7 @@ void PracticeTab::saveProgress() const
     xml.setAttribute("labels", labelBox.getSelectedId());
     xml.setAttribute("notes", notesBox.getSelectedId());
     xml.setAttribute("position", positionId);
+    jam.saveTo(xml);
 
     int strings = 0;
     for (int s = 0; s < Theory::numStrings; ++s)

@@ -3,19 +3,24 @@
 #include <JuceHeader.h>
 #include "FretboardView.h"
 #include "FretQuiz.h"
+#include "JamPage.h"
 #include "PitchDetector.h"
 #include <atomic>
 
-// The Practice page: scales and chords on the neck, and a quiz to learn the notes.
+// The Practice page: scales and chords on the neck, a quiz to learn the notes, and a
+// chord grid with a band to improvise over.
 // It listens to the guitar only while it is on screen.
 class PracticeTab : public juce::Component, private juce::Timer
 {
 public:
-    explicit PracticeTab(const juce::File& progressFile);
+    PracticeTab(const juce::File& progressFile, TempoClock& clock);
     ~PracticeTab() override;
 
     void prepareToPlay(double sampleRate) { inputRate.store(sampleRate); }
     void pushSamples(const juce::AudioBuffer<float>& buffer, int numSamples);   // Audio thread
+    void renderBand(juce::AudioBuffer<float>& buffer, int numSamples);          // Audio thread. Goes on when the page is hidden
+
+    void setTempoLockCheck(std::function<bool()> check) { jam.isTempoLocked = std::move(check); }
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -23,12 +28,13 @@ public:
     void parentHierarchyChanged() override { updateListening(); }
 
 private:
+    enum class Mode { explore, quiz, jam };
     enum class QuizState { idle, asking, answered, finished };
 
     void timerCallback() override;
     void updateListening();
     void listen();
-    void showMode(bool quiz);
+    void showMode(Mode newMode);
     void updateControls();
     void updateBoard();
     void fretClicked(int string, int fret);
@@ -53,9 +59,12 @@ private:
     void saveProgress() const;
 
     const juce::File progressFile;
+    TempoClock& clock;
+    BackingBand band;
+    JamPage jam { clock, band };
 
     juce::Label titleLabel, hintLabel;
-    juce::TextButton exploreButton { "Scales and chords" }, quizButton { "Fretboard quiz" };
+    juce::TextButton exploreButton { "Scales and chords" }, quizButton { "Fretboard quiz" }, jamButton { "Jam" };
     juce::ComboBox namingBox, rootBox, shapeBox, positionBox, labelBox;
     juce::OwnedArray<juce::TextButton> stringButtons;
     juce::ComboBox notesBox;
@@ -64,7 +73,7 @@ private:
     juce::Rectangle<int> controlArea, boardArea, infoArea;
 
     Theory::Naming naming = Theory::Naming::letters;
-    bool quizMode = false;
+    Mode mode = Mode::explore;
     int positionId = 1;       // 1 is the whole neck
 
     // Listening

@@ -32,6 +32,14 @@
               file="Source/Practice/PitchDetector.h"/>
         <FILE id="Pract6" name="PracticeTab.h" compile="0" resource="0"
               file="Source/Practice/PracticeTab.h"/>
+        <FILE id="Pract7" name="JamPage.cpp" compile="1" resource="0"
+              file="Source/Practice/JamPage.cpp"/>
+        <FILE id="Pract8" name="JamPage.h" compile="0" resource="0"
+              file="Source/Practice/JamPage.h"/>
+        <FILE id="Pract9" name="BackingBand.h" compile="0" resource="0"
+              file="Source/Practice/BackingBand.h"/>
+        <FILE id="Pract10" name="ChordGrid.h" compile="0" resource="0"
+              file="Source/Practice/ChordGrid.h"/>
       </GROUP>
       <GROUP id="{5B1C7C10-0000-4000-8000-000000000000}" name="Effects">
         <FILE id="E1fx00" name="CabinetEffect.cpp" compile="1" resource="0" file="Source/Effects/CabinetEffect.cpp"/>

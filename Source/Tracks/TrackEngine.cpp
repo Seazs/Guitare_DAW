@@ -307,6 +307,9 @@ void TrackEngine::processChunk(const RenderGraph& graph, int numSamples)
     for (int channel = 0; channel < 2; ++channel)
         directBus.addFrom(channel, 0, looperBus, channel, 0, numSamples);
 
+    if (bandCallback)
+        bandCallback(directBus, numSamples);
+
     clock.addClicks(directBus, numSamples);     // after the looper, which must not record it
     clock.endBlock(numSamples);
 

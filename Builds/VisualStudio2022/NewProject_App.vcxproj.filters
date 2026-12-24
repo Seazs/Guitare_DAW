@@ -3615,6 +3615,9 @@
     <ClCompile Include="..\..\Source\TempoBar.cpp">
       <Filter>NewProject\Source</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Source\Practice\JamPage.cpp">
+      <Filter>NewProject\Source\Practice</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Source\Practice\FretboardView.cpp">
       <Filter>NewProject\Source\Practice</Filter>
     </ClCompile>
@@ -7831,6 +7834,15 @@
     </ClInclude>
     <ClInclude Include="..\..\Source\TempoBar.h">
       <Filter>NewProject\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\JamPage.h">
+      <Filter>NewProject\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\BackingBand.h">
+      <Filter>NewProject\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\ChordGrid.h">
+      <Filter>NewProject\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\FretboardView.h">
       <Filter>NewProject\Source\Practice</Filter>

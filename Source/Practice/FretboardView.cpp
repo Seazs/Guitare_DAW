@@ -109,6 +109,7 @@ void FretboardView::paint(juce::Graphics& g)
         switch (mark.style)
         {
             case Style::root:    fill = UiStyle::accent; text = UiStyle::onAccent; break;
+            case Style::chord:   fill = UiStyle::accentText; text = UiStyle::background; break;
             case Style::tone:    break;
             case Style::faint:   fill = UiStyle::card; text = UiStyle::textDim; break;
             case Style::good:    fill = UiStyle::good; text = UiStyle::background; break;

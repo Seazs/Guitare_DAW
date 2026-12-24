@@ -111,6 +111,11 @@ The Practice tab helps to learn the neck, the scales and the chords. It listens 
 - **Fretboard quiz** asks for 20 notes, such as "C on the A string". Play the note, or click it on the neck. Choose the strings, and natural notes or all twelve.
 - Weak and slow notes are asked more often. After a quiz the neck shows what you know, from red to green.
 - The app hears the pitch, not the string: the same note played on another string is accepted.
+- **Jam** plays a chord grid with drums, bass and electric piano, to improvise over.
+  - Type one chord per bar: `Am F C G`. With bar lines, the chords of a bar share it: `Am | F G | C`. `%` repeats the last chord. `Lam Fa Do Sol` works too.
+  - The key is worked out from the chords, and each chord shows its degree (i, VI, V7...). Choose the key yourself if the guess is wrong.
+  - The neck follows the band: bright notes are in the current chord, dim notes are in the scale. While the band is stopped, click a chord to see its notes.
+  - The band counts in and follows the tempo of the header. It goes on when you open another tab. The looper does not record it; when the looper restarts its loop from the beginning, the grid restarts with it.
 - **C D E** at the top right changes the note names to Do Re Mi.
 
 Progress is kept in `practice.xml`, next to the application settings.

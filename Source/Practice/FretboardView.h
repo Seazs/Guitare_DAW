@@ -9,7 +9,7 @@
 class FretboardView : public juce::Component
 {
 public:
-    enum class Style { root, tone, faint, good, bad, mastery };
+    enum class Style { root, chord, tone, faint, good, bad, mastery };
 
     struct Mark
     {

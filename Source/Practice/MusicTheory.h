@@ -52,7 +52,7 @@ namespace Theory
 
     inline std::string degreeName(Degree degree)
     {
-        const int accidental = degree.semitones - letterPitch[degree.number - 1];
+        const int accidental = degree.semitones - letterPitch[(degree.number - 1) % 7] - 12 * ((degree.number - 1) / 7);
         return std::string((size_t) std::abs(accidental), accidental < 0 ? 'b' : '#') + std::to_string(degree.number);
     }
 

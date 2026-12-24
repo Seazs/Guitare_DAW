@@ -70,6 +70,7 @@ public:
 
     std::function<void()> looperBeginCallback;      // before the tracks are processed
     std::function<void(juce::AudioBuffer<float>&, int)> looperCallback;
+    std::function<void(juce::AudioBuffer<float>&, int)> bandCallback;       // after the looper, which does not record it
     std::function<void(const juce::AudioBuffer<float>&, int)> tunerCallback;
 
     std::atomic<float> masterGain { 1.0f };
