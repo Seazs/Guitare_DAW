@@ -297,8 +297,13 @@ juce::File MainComponent::getDataDirectory() const
     if (juce::File::isAbsolutePath(option))
         return juce::File(option);
 
-    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("NewProject"); // Original app name: keeps existing settings and loops.
+    // Until December 2026 the folder had the first name of the app. It is renamed once; if that
+    // fails, it is used as it is, so that settings are never lost.
+    const auto parent = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+    const auto folder = parent.getChildFile("GuitarFX"), oldFolder = parent.getChildFile("NewProject");
+    if (!folder.exists() && oldFolder.isDirectory() && !oldFolder.moveFileTo(folder))
+        return oldFolder;
+    return folder;
 }
 
 juce::File MainComponent::getPersistedStateFile() const
@@ -402,7 +407,7 @@ void MainComponent::restoreLooperState()
 
 void MainComponent::setupLoopTab()
 {
-    looperTabComponent = std::make_unique<LooperTabComponent>();
+    looperTabComponent = std::make_unique<LooperTabComponent>(getDataDirectory().getChildFile("Loops"));
     looperTabComponent->setEngine(&engine);
     engine.onLooperMidi = [this](const juce::String& key) { looperTabComponent->handleMidiAction(key); };
     tabs.addTab("Looper", UiStyle::background, looperTabComponent.get(), false);

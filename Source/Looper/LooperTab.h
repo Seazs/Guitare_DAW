@@ -36,7 +36,7 @@ public:
         int playbackPosition = 0;
     };
 
-    LooperTabComponent();
+    explicit LooperTabComponent(const juce::File& loopDirectory);   // Until the user chooses another one
     ~LooperTabComponent() override;
 
     void prepareToPlay(double sampleRate, int blockSize);

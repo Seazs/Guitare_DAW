@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="NewProject\Source">
+    <Filter Include="GuitarFX\Source">
       <UniqueIdentifier>{CBA2DCCD-1D2C-5CB2-5048-C7D8353D0443}</UniqueIdentifier>
     </Filter>
-    <Filter Include="NewProject\Source\Looper">
+    <Filter Include="GuitarFX\Source\Looper">
       <UniqueIdentifier>{7D0D6B25-22F0-4A56-9B6C-1E2A7D1F2AC7}</UniqueIdentifier>
     </Filter>
-    <Filter Include="NewProject\Source\Practice">
+    <Filter Include="GuitarFX\Source\Practice">
       <UniqueIdentifier>{7D0D6B25-22F0-4A56-9B6C-1E2A7D1F2AC8}</UniqueIdentifier>
     </Filter>
-    <Filter Include="NewProject">
+    <Filter Include="GuitarFX">
       <UniqueIdentifier>{CB74BE48-DB7F-3C97-627C-DABC57896C4C}</UniqueIdentifier>
     </Filter>
     <Filter Include="JUCE Modules\juce_audio_basics\audio_play_head">
@@ -700,22 +700,22 @@
     <Filter Include="JUCE Library Code">
       <UniqueIdentifier>{7ED5A90E-41AF-A1EF-659B-37CEEAB9BA61}</UniqueIdentifier>
     </Filter>
-    <Filter Include="NewProject\effects">
+    <Filter Include="GuitarFX\effects">
       <UniqueIdentifier>{70ffcd4b-8697-45b5-b25d-2b3b520c71ab}</UniqueIdentifier>
     </Filter>
-    <Filter Include="NewProject\vst">
+    <Filter Include="GuitarFX\vst">
       <UniqueIdentifier>{e347f2ef-81e4-4c22-a55a-86143d665359}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\Source\Main.cpp">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\MainComponent.cpp">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\TunerComponent.cpp">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_basics\audio_play_head\juce_AudioPlayHead.cpp">
       <Filter>JUCE Modules\juce_audio_basics\audio_play_head</Filter>
@@ -3592,72 +3592,72 @@
       <Filter>JUCE Library Code</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\CabinetEffect.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\DelayEffect.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\DistortionEffect.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\NoiseGateEffect.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\Overdrive.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\PitchEffect.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\ReverbEffect.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\TempoBar.cpp">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Practice\JamPage.cpp">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Practice\FretboardView.cpp">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Practice\PracticeTab.cpp">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\StylePage.cpp">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\TunerView.cpp">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\AmpEffect.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\EqEffect.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\CompressorEffect.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Effects\ChorusEffect.cpp">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\Looper\LooperTab.cpp">
-      <Filter>NewProject\Source\Looper</Filter>
+      <Filter>GuitarFX\Source\Looper</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\VST\VSTEffect.cpp">
-      <Filter>NewProject\vst</Filter>
+      <Filter>GuitarFX\vst</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\VST\VSTPluginManager.cpp">
-      <Filter>NewProject\vst</Filter>
+      <Filter>GuitarFX\vst</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Source\MainComponent.h">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\TunerComponent.h">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClInclude>
     <ClInclude Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_basics\audio_play_head\juce_AudioPlayHead.h">
       <Filter>JUCE Modules\juce_audio_basics\audio_play_head</Filter>
@@ -7809,88 +7809,88 @@
       <Filter>JUCE Library Code</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\CabinetEffect.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\DelayEffect.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\DistortionEffect.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\EffectBase.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\NoiseGateEffect.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\Overdrive.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\PitchEffect.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\ReverbEffect.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\TempoClock.h">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\TempoBar.h">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\JamPage.h">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\BackingBand.h">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\ChordGrid.h">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\FretboardView.h">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\FretQuiz.h">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\MusicTheory.h">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\PitchDetector.h">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\PracticeTab.h">
-      <Filter>NewProject\Source\Practice</Filter>
+      <Filter>GuitarFX\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\StylePage.h">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\TunerView.h">
-      <Filter>NewProject\Source</Filter>
+      <Filter>GuitarFX\Source</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\AmpEffect.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\EqEffect.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\CompressorEffect.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\ChorusEffect.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\EffectDsp.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\EffectVisuals.h">
-      <Filter>NewProject\effects</Filter>
+      <Filter>GuitarFX\effects</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\VST\VSTEffect.h">
-      <Filter>NewProject\vst</Filter>
+      <Filter>GuitarFX\vst</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\VST\VSTPluginManager.h">
-      <Filter>NewProject\vst</Filter>
+      <Filter>GuitarFX\vst</Filter>
     </ClInclude>
     <ClInclude Include="resource.h" />
   </ItemGroup>

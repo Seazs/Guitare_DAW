@@ -507,11 +507,9 @@ private:
     
 };
 
-LooperTabComponent::LooperTabComponent()
+LooperTabComponent::LooperTabComponent(const juce::File& loopDirectory)
+    : defaultLoopDirectory(loopDirectory)
 {
-    defaultLoopDirectory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("NewProject") // Original app name: keeps existing settings and loops.
-        .getChildFile("Loops");
 
     UiStyle::setupTitle(headerLabel, "Looper");
     addAndMakeVisible(headerLabel);

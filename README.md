@@ -143,10 +143,10 @@ Progress is kept in `practice.xml`, next to the application settings.
 ## Building
 
 1. Install JUCE and note the path to its `modules` directory.
-2. Open [NewProject.jucer](NewProject.jucer) in Projucer.
+2. Open [GuitarFX.jucer](GuitarFX.jucer) in Projucer.
 3. Update the JUCE module paths if they do not match your installation.
 4. Save or re-export the Visual Studio 2022 project.
-5. Open `Builds/VisualStudio2022/NewProject.sln` in Visual Studio.
+5. Open `Builds/VisualStudio2022/GuitarFX.sln` in Visual Studio.
 6. Select `Debug` or `Release` and the `x64` platform.
 7. Build and run the `GuitarFX` application.
 
@@ -175,7 +175,7 @@ Source/Looper/          Multi-lane looper
 Source/VST/             VST3 discovery and hosting
 JuceLibraryCode/        JUCE generated project glue
 Builds/VisualStudio2022 Visual Studio solution and project files
-NewProject.jucer        Projucer project definition
+GuitarFX.jucer        Projucer project definition
 ```
 
 Build products, Visual Studio caches, and user-specific settings are excluded by [.gitignore](.gitignore).
