@@ -148,6 +148,8 @@
     <ClCompile Include="..\..\Source\Effects\ReverbEffect.cpp" />
     <ClCompile Include="..\..\Source\TempoBar.cpp"/>
     <ClCompile Include="..\..\Source\TunerView.cpp" />
+    <ClCompile Include="..\..\Source\Practice\FretboardView.cpp"/>
+    <ClCompile Include="..\..\Source\Practice\PracticeTab.cpp"/>
     <ClCompile Include="..\..\JuceLibraryCode\BinaryData.cpp" />
     <ClCompile Include="..\..\Source\Effects\AmpEffect.cpp" />
     <ClCompile Include="..\..\Source\Effects\EqEffect.cpp" />
@@ -3020,6 +3022,11 @@
     <ClInclude Include="..\..\Source\TempoClock.h"/>
     <ClInclude Include="..\..\Source\TempoBar.h"/>
     <ClInclude Include="..\..\Source\TunerView.h" />
+    <ClInclude Include="..\..\Source\Practice\FretboardView.h"/>
+    <ClInclude Include="..\..\Source\Practice\FretQuiz.h"/>
+    <ClInclude Include="..\..\Source\Practice\MusicTheory.h"/>
+    <ClInclude Include="..\..\Source\Practice\PitchDetector.h"/>
+    <ClInclude Include="..\..\Source\Practice\PracticeTab.h"/>
     <ClInclude Include="..\..\Source\Effects\AmpEffect.h" />
     <ClInclude Include="..\..\Source\Effects\EqEffect.h" />
     <ClInclude Include="..\..\Source\Effects\CompressorEffect.h" />

@@ -17,6 +17,22 @@
       <FILE id="Tuner1" name="TunerComponent.h" compile="0" resource="0" file="Source/TunerComponent.h"/>
       <FILE id="Tuner2" name="TunerComponent.cpp" compile="1" resource="0"
             file="Source/TunerComponent.cpp"/>
+      <GROUP id="{5B1C7C10-0000-4000-8000-000000000001}" name="Practice">
+        <FILE id="Pract0" name="FretboardView.cpp" compile="1" resource="0"
+              file="Source/Practice/FretboardView.cpp"/>
+        <FILE id="Pract1" name="PracticeTab.cpp" compile="1" resource="0"
+              file="Source/Practice/PracticeTab.cpp"/>
+        <FILE id="Pract2" name="FretboardView.h" compile="0" resource="0"
+              file="Source/Practice/FretboardView.h"/>
+        <FILE id="Pract3" name="FretQuiz.h" compile="0" resource="0"
+              file="Source/Practice/FretQuiz.h"/>
+        <FILE id="Pract4" name="MusicTheory.h" compile="0" resource="0"
+              file="Source/Practice/MusicTheory.h"/>
+        <FILE id="Pract5" name="PitchDetector.h" compile="0" resource="0"
+              file="Source/Practice/PitchDetector.h"/>
+        <FILE id="Pract6" name="PracticeTab.h" compile="0" resource="0"
+              file="Source/Practice/PracticeTab.h"/>
+      </GROUP>
       <GROUP id="{5B1C7C10-0000-4000-8000-000000000000}" name="Effects">
         <FILE id="E1fx00" name="CabinetEffect.cpp" compile="1" resource="0" file="Source/Effects/CabinetEffect.cpp"/>
         <FILE id="E1fx01" name="CabinetEffect.h" compile="0" resource="0" file="Source/Effects/CabinetEffect.h"/>

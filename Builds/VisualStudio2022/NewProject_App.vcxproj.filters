@@ -7,6 +7,9 @@
     <Filter Include="NewProject\Source\Looper">
       <UniqueIdentifier>{7D0D6B25-22F0-4A56-9B6C-1E2A7D1F2AC7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="NewProject\Source\Practice">
+      <UniqueIdentifier>{7D0D6B25-22F0-4A56-9B6C-1E2A7D1F2AC8}</UniqueIdentifier>
+    </Filter>
     <Filter Include="NewProject">
       <UniqueIdentifier>{CB74BE48-DB7F-3C97-627C-DABC57896C4C}</UniqueIdentifier>
     </Filter>
@@ -3611,6 +3614,12 @@
     </ClCompile>
     <ClCompile Include="..\..\Source\TempoBar.cpp">
       <Filter>NewProject\Source</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Practice\FretboardView.cpp">
+      <Filter>NewProject\Source\Practice</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Practice\PracticeTab.cpp">
+      <Filter>NewProject\Source\Practice</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Source\TunerView.cpp">
       <Filter>NewProject\Source</Filter>
@@ -7822,6 +7831,21 @@
     </ClInclude>
     <ClInclude Include="..\..\Source\TempoBar.h">
       <Filter>NewProject\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\FretboardView.h">
+      <Filter>NewProject\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\FretQuiz.h">
+      <Filter>NewProject\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\MusicTheory.h">
+      <Filter>NewProject\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\PitchDetector.h">
+      <Filter>NewProject\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\PracticeTab.h">
+      <Filter>NewProject\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\TunerView.h">
       <Filter>NewProject\Source</Filter>

@@ -6,6 +6,7 @@
 #include "Tracks/TracksWorkspace.h"
 #include "VST/VSTPluginManager.h"
 #include "Looper/LooperTab.h"
+#include "Practice/PracticeTab.h"
 #include "TunerComponent.h"
 #include "TunerView.h"
 #include "TempoBar.h"
@@ -50,6 +51,7 @@ private:
     juce::Label audioStatusLabel;
     juce::TextButton tracksButton { "Tracks" };
     juce::TextButton looperButton { "Looper" };
+    juce::TextButton practiceButton { "Practice" };
     juce::TextButton settingsButton { "Settings" };
     juce::Label cpuLabel;
     std::unique_ptr<TunerView> tunerView;
@@ -74,6 +76,7 @@ private:
     juce::TooltipWindow tooltipWindow { this };
 
     std::unique_ptr<LooperTabComponent> looperTabComponent;
+    std::unique_ptr<PracticeTab> practiceTab;
     std::unique_ptr<juce::XmlElement> persistedStateXml;
 
     std::atomic<bool> audioDeviceNeedsRecovery { false };

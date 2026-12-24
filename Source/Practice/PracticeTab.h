@@ -1,0 +1,94 @@
+#pragma once
+
+#include <JuceHeader.h>
+#include "FretboardView.h"
+#include "FretQuiz.h"
+#include "PitchDetector.h"
+#include <atomic>
+
+// The Practice page: scales and chords on the neck, and a quiz to learn the notes.
+// It listens to the guitar only while it is on screen.
+class PracticeTab : public juce::Component, private juce::Timer
+{
+public:
+    explicit PracticeTab(const juce::File& progressFile);
+    ~PracticeTab() override;
+
+    void prepareToPlay(double sampleRate) { inputRate.store(sampleRate); }
+    void pushSamples(const juce::AudioBuffer<float>& buffer, int numSamples);   // Audio thread
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void visibilityChanged() override { updateListening(); }
+    void parentHierarchyChanged() override { updateListening(); }
+
+private:
+    enum class QuizState { idle, asking, answered, finished };
+
+    void timerCallback() override;
+    void updateListening();
+    void listen();
+    void showMode(bool quiz);
+    void updateControls();
+    void updateBoard();
+    void fretClicked(int string, int fret);
+
+    void startQuiz();
+    void stopQuiz();
+    void nextQuestion();
+    void answer(int midi, int clickedString);
+    void finishQuestion(bool shownByApp);
+    bool quizRunning() const { return quizState == QuizState::asking || quizState == QuizState::answered; }
+
+    void paintExplore(juce::Graphics& g, juce::Rectangle<int> area) const;
+    void paintQuiz(juce::Graphics& g, juce::Rectangle<int> area) const;
+
+    juce::String nameOf(int pitch) const { return juce::String::fromUTF8(Theory::pitchName(pitch, naming).c_str()); }
+    juce::String nameWithOctave(int midi) const { return nameOf(midi) + " (octave " + juce::String(midi / 12 - 1) + ")"; }
+    juce::String stringName(int string) const;
+    const Theory::Shape& shape() const;
+    int rootPitch() const { return juce::jmax(0, rootBox.getSelectedId() - 1); }
+
+    void loadProgress();
+    void saveProgress() const;
+
+    const juce::File progressFile;
+
+    juce::Label titleLabel, hintLabel;
+    juce::TextButton exploreButton { "Scales and chords" }, quizButton { "Fretboard quiz" };
+    juce::ComboBox namingBox, rootBox, shapeBox, positionBox, labelBox;
+    juce::OwnedArray<juce::TextButton> stringButtons;
+    juce::ComboBox notesBox;
+    juce::TextButton startButton { "Start" }, showButton { "Show me" };
+    FretboardView board;
+    juce::Rectangle<int> controlArea, boardArea, infoArea;
+
+    Theory::Naming naming = Theory::Naming::letters;
+    bool quizMode = false;
+    int positionId = 1;       // 1 is the whole neck
+
+    // Listening
+    juce::AbstractFifo fifo { 32768 };
+    std::vector<float> fifoData = std::vector<float>(32768);
+    std::vector<float> readBuffer;
+    std::atomic<bool> listening { false };
+    std::atomic<double> inputRate { 0.0 };
+    PitchDetector detector;
+    int heardMidi = -1, heardCount = 0, silentCount = 0;
+    int shownMidi = -1;       // The steady note, or -1
+    int ignoredMidi = -1;     // Already judged, still ringing
+    float lastLevel = 0.0f;
+
+    // Quiz
+    FretQuiz quiz;
+    QuizState quizState = QuizState::idle;
+    FretQuiz::Question question;
+    int questionNumber = 0, answeredCount = 0, correctCount = 0;
+    double questionStart = 0.0, answeredAt = 0.0, totalSeconds = 0.0;
+    int timedAnswers = 0;
+    bool missedThisQuestion = false, wasShown = false;
+    int wrongString = -1, wrongFret = -1;
+    juce::String feedback;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PracticeTab)
+};

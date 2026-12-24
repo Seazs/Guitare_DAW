@@ -102,6 +102,19 @@ Loop sets contain a `state.xml` metadata file and one 32-bit floating-point WAV 
 
 The application saves audio-device settings, tracks (effects and their settings), and looper lane settings in a JUCE XML state file under the user application-data directory. It is saved every minute and when the app closes.
 
+### Practice
+
+The Practice tab helps to learn the neck, the scales and the chords. It listens to the guitar input only while it is on screen. Standard tuning, one note at a time.
+
+- **Scales and chords** shows a scale or a chord on the neck, as notes or as intervals, on the whole neck or in one of the five CAGED positions. The note you play is ringed, and the page says which interval it is.
+- Click a note on the neck to make it the root.
+- **Fretboard quiz** asks for 20 notes, such as "C on the A string". Play the note, or click it on the neck. Choose the strings, and natural notes or all twelve.
+- Weak and slow notes are asked more often. After a quiz the neck shows what you know, from red to green.
+- The app hears the pitch, not the string: the same note played on another string is accepted.
+- **C D E** at the top right changes the note names to Do Re Mi.
+
+Progress is kept in `practice.xml`, next to the application settings.
+
 ## Requirements
 
 - Windows 10 or later

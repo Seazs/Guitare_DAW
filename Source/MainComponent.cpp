@@ -175,6 +175,7 @@ MainComponent::MainComponent()
 
     configureNavigationButton(tracksButton, 1);
     configureNavigationButton(looperButton, 2);
+    configureNavigationButton(practiceButton, 3);
     configureNavigationButton(settingsButton, 0);
 
     // Audio settings tab
@@ -194,6 +195,10 @@ MainComponent::MainComponent()
     // Looper tab
     setupLoopTab();
 
+    // Practice tab
+    practiceTab = std::make_unique<PracticeTab>(getDataDirectory().getChildFile("practice.xml"));
+    tabs.addTab("Practice", UiStyle::background, practiceTab.get(), false);
+
     engine.looperBeginCallback = [this] { looperTabComponent->beginBlock(); };
     engine.looperCallback = [this](juce::AudioBuffer<float>& buffer, int numSamples)
     {
@@ -202,6 +207,7 @@ MainComponent::MainComponent()
     engine.tunerCallback = [this](const juce::AudioBuffer<float>& buffer, int numSamples)
     {
         tunerComponent.pushSamples(buffer, 0, numSamples);
+        practiceTab->pushSamples(buffer, numSamples);
     };
 
     selectWorkspace(1);
@@ -253,7 +259,8 @@ void MainComponent::applyTheme(int index)
 
     // The pages that are not shown have no parent, so they are refreshed one by one.
     for (auto* component : std::initializer_list<juce::Component*> { this, audioSettingsComponent.get(),
-                                                                     tracksWorkspace.get(), looperTabComponent.get() })
+                                                                     tracksWorkspace.get(), looperTabComponent.get(),
+                                                                     practiceTab.get() })
     {
         component->sendLookAndFeelChange();
         UiStyle::refreshTheme(*component);
@@ -286,6 +293,7 @@ void MainComponent::selectWorkspace(int tabIndex)
     tabs.setCurrentTabIndex(tabIndex, false);
     tracksButton.setToggleState(tabIndex == 1, juce::dontSendNotification);
     looperButton.setToggleState(tabIndex == 2, juce::dontSendNotification);
+    practiceButton.setToggleState(tabIndex == 3, juce::dontSendNotification);
     settingsButton.setToggleState(tabIndex == 0, juce::dontSendNotification);
 }
 
@@ -456,6 +464,7 @@ void MainComponent::configureDefaultAudioDevice()
 void MainComponent::prepareToPlay(int samplesPerBlockExpected, double sampleRate)
 {
     tunerComponent.prepareToPlay(sampleRate);
+    practiceTab->prepareToPlay(sampleRate);
 
     int numInputs = 0;
     if (auto* device = deviceManager.getCurrentAudioDevice())
@@ -661,6 +670,8 @@ void MainComponent::resized()
     tracksButton.setBounds(navigation.removeFromTop(42));
     navigation.removeFromTop(7);
     looperButton.setBounds(navigation.removeFromTop(42));
+    navigation.removeFromTop(7);
+    practiceButton.setBounds(navigation.removeFromTop(42));
     navigation.removeFromTop(7);
     settingsButton.setBounds(navigation.removeFromTop(42));
 
