@@ -19,7 +19,14 @@ public:
         int missed = 0;
     };
 
-    std::array<std::array<Cell, frets>, Theory::numStrings> cells {};
+    // Finding a note and naming one are learnt apart, so each has its own results.
+    enum Direction { findNote, nameNote };
+    using Cells = std::array<std::array<Cell, frets>, Theory::numStrings>;
+    std::array<Cells, 2> results {};
+    Direction direction = findNote;
+    Cells& cells() { return results[(size_t) direction]; }
+    const Cells& cells() const { return results[(size_t) direction]; }
+
     std::array<bool, Theory::numStrings> stringsUsed { true, true, true, true, true, true };
     bool naturalsOnly = true;
 
@@ -35,7 +42,7 @@ public:
                 const Question q { s, f };
                 if (!stringsUsed[(size_t) s] || (naturalsOnly && !Theory::isNatural(q.midi())) || q.midi() == previousMidi)
                     continue;
-                const auto& cell = cells[(size_t) s][(size_t) f];
+                const auto& cell = cells()[(size_t) s][(size_t) f];
                 const double weakness = cell.asked == 0 ? 0.6 : 1.0 - cell.mastery;
                 candidates.push_back(q);
                 weights.push_back(0.1 + weakness * weakness);
@@ -52,7 +59,7 @@ public:
 
     void record(const Question& q, bool correctFirstTime, double seconds)
     {
-        auto& cell = cells[(size_t) q.string][(size_t) q.fret];
+        auto& cell = cells()[(size_t) q.string][(size_t) q.fret];
         ++cell.asked;
         if (correctFirstTime)
         {

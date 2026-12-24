@@ -108,8 +108,9 @@ The Practice tab helps to learn the neck, the scales and the chords. It listens 
 
 - **Scales and chords** shows a scale or a chord on the neck, as notes or as intervals, on the whole neck or in one of the five CAGED positions. The note you play is ringed, and the page says which interval it is.
 - Click a note on the neck to make it the root.
-- **Fretboard quiz** asks for 20 notes, such as "C on the A string". Play the note, or click it on the neck. Choose the strings, and natural notes or all twelve.
-- Weak and slow notes are asked more often. After a quiz the neck shows what you know, from red to green.
+- **All notes** and **Natural notes**, at the top of the scale list, write every note on the neck, to study it. The chosen note is highlighted wherever it is found.
+- **Fretboard quiz** asks for 20 notes, such as "C on the A string". Play the note, or click it on the neck. Choose the strings, and natural notes or all twelve. **Name the note** works the other way: the neck shows a fret, and you choose its name. The two have separate results.
+- Weak and slow notes are asked more often. Outside a quiz the neck shows every note, coloured from red to green for those already asked.
 - The app hears the pitch, not the string: the same note played on another string is accepted.
 - **Jam** plays a chord grid with drums, bass and electric piano, to improvise over.
   - Type one chord per bar: `Am F C G`. With bar lines, the chords of a bar share it: `Am | F G | C`. `%` repeats the last chord. `Lam Fa Do Sol` works too.

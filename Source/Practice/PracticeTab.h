@@ -28,6 +28,9 @@ public:
     void parentHierarchyChanged() override { updateListening(); }
 
 private:
+    // Beside the scales and chords in the list: the whole neck, to study it
+    static constexpr int allNotesId = 101, naturalNotesId = 102;
+
     enum class Mode { explore, quiz, jam };
     enum class QuizState { idle, asking, answered, finished };
 
@@ -43,6 +46,9 @@ private:
     void stopQuiz();
     void nextQuestion();
     void answer(int midi, int clickedString);
+    void answerName(int pitch);
+    void layoutNameButtons();
+    bool namingQuiz() const { return quiz.direction == FretQuiz::nameNote; }
     void finishQuestion(bool shownByApp);
     bool quizRunning() const { return quizState == QuizState::asking || quizState == QuizState::answered; }
 
@@ -53,6 +59,7 @@ private:
     juce::String nameWithOctave(int midi) const { return nameOf(midi) + " (octave " + juce::String(midi / 12 - 1) + ")"; }
     juce::String stringName(int string) const;
     const Theory::Shape& shape() const;
+    bool showsEveryNote() const { return shapeBox.getSelectedId() >= allNotesId; }
     int rootPitch() const { return juce::jmax(0, rootBox.getSelectedId() - 1); }
 
     void loadProgress();
@@ -67,7 +74,8 @@ private:
     juce::TextButton exploreButton { "Scales and chords" }, quizButton { "Fretboard quiz" }, jamButton { "Jam" };
     juce::ComboBox namingBox, rootBox, shapeBox, positionBox, labelBox;
     juce::OwnedArray<juce::TextButton> stringButtons;
-    juce::ComboBox notesBox;
+    juce::ComboBox directionBox, notesBox;
+    juce::OwnedArray<juce::TextButton> nameButtons;     // The answers when naming notes, by pitch
     juce::TextButton startButton { "Start" }, showButton { "Show me" };
     FretboardView board;
     juce::Rectangle<int> controlArea, boardArea, infoArea;

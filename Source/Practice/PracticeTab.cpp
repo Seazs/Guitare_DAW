@@ -35,6 +35,9 @@ PracticeTab::PracticeTab(const juce::File& file, TempoClock& tempoClock) : progr
     namingBox.addItem(utf8("Do R\xc3\xa9 Mi"), 2);
     namingBox.setTooltip("Names of the notes");
 
+    shapeBox.addSectionHeading("Learn the neck");
+    shapeBox.addItem("All notes", allNotesId);
+    shapeBox.addItem("Natural notes", naturalNotesId);
     for (const bool chords : { false, true })
     {
         shapeBox.addSectionHeading(chords ? "Chords" : "Scales");
@@ -48,10 +51,13 @@ PracticeTab::PracticeTab(const juce::File& file, TempoClock& tempoClock) : progr
     labelBox.setTooltip("Intervals are counted from the root: b3 is the minor third.");
     positionBox.setTooltip("The five hand positions of the CAGED system. Each one is built around an open chord shape.");
 
+    directionBox.addItem("Find the note", 1);
+    directionBox.addItem("Name the note", 2);
+    directionBox.setTooltip("Find: the app gives a name, you play it. Name: the app shows a fret, you say which note it is.");
     notesBox.addItem("Natural notes", 1);
     notesBox.addItem("All 12 notes", 2);
 
-    for (auto* box : { &namingBox, &rootBox, &shapeBox, &positionBox, &labelBox, &notesBox })
+    for (auto* box : { &namingBox, &rootBox, &shapeBox, &positionBox, &labelBox, &directionBox, &notesBox })
     {
         box->setWantsKeyboardFocus(false);
         addAndMakeVisible(box);
@@ -77,6 +83,14 @@ PracticeTab::PracticeTab(const juce::File& file, TempoClock& tempoClock) : progr
         addAndMakeVisible(button);
     }
 
+    for (int pitch = 0; pitch < 12; ++pitch)
+    {
+        auto* button = nameButtons.add(new juce::TextButton());
+        button->setWantsKeyboardFocus(false);
+        button->onClick = [this, pitch] { answerName(pitch); };
+        addChildComponent(button);
+    }
+
     startButton.setWantsKeyboardFocus(false);
     startButton.onClick = [this] { if (quizRunning()) stopQuiz(); else startQuiz(); };
     addAndMakeVisible(startButton);
@@ -93,13 +107,14 @@ PracticeTab::PracticeTab(const juce::File& file, TempoClock& tempoClock) : progr
     namingBox.setSelectedId(1, juce::dontSendNotification);
     shapeBox.setSelectedId(1, juce::dontSendNotification);
     labelBox.setSelectedId(1, juce::dontSendNotification);
+    directionBox.setSelectedId(1, juce::dontSendNotification);
     notesBox.setSelectedId(1, juce::dontSendNotification);
     for (int pitch = 0; pitch < 12; ++pitch)
         rootBox.addItem(nameOf(pitch), pitch + 1);
     rootBox.setSelectedId(10, juce::dontSendNotification);
     loadProgress();
 
-    namingBox.onChange = notesBox.onChange = rootBox.onChange = shapeBox.onChange = [this] { updateControls(); };
+    namingBox.onChange = directionBox.onChange = notesBox.onChange = rootBox.onChange = shapeBox.onChange = [this] { updateControls(); };
     labelBox.onChange = [this] { updateBoard(); };
     positionBox.onChange = [this] { positionId = juce::jmax(1, positionBox.getSelectedId()); updateBoard(); };
 
@@ -130,6 +145,10 @@ void PracticeTab::updateControls()
 {
     naming = namingBox.getSelectedId() == 2 ? Theory::Naming::solfege : Theory::Naming::letters;
     quiz.naturalsOnly = notesBox.getSelectedId() != 2;
+    quiz.direction = directionBox.getSelectedId() == 2 ? FretQuiz::nameNote : FretQuiz::findNote;
+    for (int pitch = 0; pitch < 12; ++pitch)
+        nameButtons[pitch]->setButtonText(nameOf(pitch));
+    layoutNameButtons();
     board.setNaming(naming);
     jam.setNaming(naming);
 
@@ -145,6 +164,7 @@ void PracticeTab::updateControls()
     for (const auto& p : Theory::positions(rootPitch(), shape()))
         positionBox.addItem("Frets " + juce::String(p.firstFret) + "-" + juce::String(p.lastFret)
                                 + " (" + juce::String::charToString((juce::juce_wchar) p.letter) + " shape)", id++);
+    positionBox.setEnabled(!showsEveryNote());      // The positions belong to a scale
     positionBox.setSelectedId(positionId, juce::dontSendNotification);
 
     for (int s = 0; s < stringButtons.size(); ++s)
@@ -166,7 +186,7 @@ void PracticeTab::showMode(Mode newMode)
 
     for (auto* c : std::initializer_list<juce::Component*> { &rootBox, &shapeBox, &positionBox, &labelBox })
         c->setVisible(mode == Mode::explore);
-    for (auto* c : std::initializer_list<juce::Component*> { &notesBox, &startButton, &showButton })
+    for (auto* c : std::initializer_list<juce::Component*> { &directionBox, &notesBox, &startButton, &showButton })
         c->setVisible(mode == Mode::quiz);
     for (auto* button : stringButtons)
         button->setVisible(mode == Mode::quiz);
@@ -174,9 +194,6 @@ void PracticeTab::showMode(Mode newMode)
     jam.setVisible(mode == Mode::jam);
     jam.setPlayedMidi(shownMidi);
 
-    hintLabel.setText(mode == Mode::explore ? "Play a note to see it on the neck. Click a note to make it the root"
-                    : mode == Mode::quiz    ? "Find the note on your guitar, or click it on the neck"
-                                            : "Type the chords, press Play and improvise", juce::dontSendNotification);
     updateBoard();
 }
 
@@ -185,10 +202,29 @@ void PracticeTab::updateBoard()
     std::vector<FretboardView::Mark> marks;
     using Style = FretboardView::Style;
 
+    hintLabel.setText(mode == Mode::explore ? "Play a note to see it on the neck. Click a note to make it the root"
+                    : mode == Mode::jam     ? "Type the chords, press Play and improvise"
+                    : namingQuiz()          ? "The neck shows a fret. Choose the name of its note"
+                                            : "Find the note on your guitar, or click it on the neck", juce::dontSendNotification);
+
     board.setHighlightedString(quizRunning() ? question.string : -1);
     board.setPlayedMidi(mode == Mode::explore ? shownMidi : -1);
 
-    if (mode != Mode::quiz)
+    if (mode != Mode::quiz && showsEveryNote())
+    {
+        board.setFretRange(-1, -1);
+        const bool intervals = labelBox.getSelectedId() == 2;
+        for (int s = 0; s < Theory::numStrings; ++s)
+            for (int f = 0; f <= Theory::numFrets; ++f)
+            {
+                const int midi = Theory::midiAt(s, f);
+                const bool natural = Theory::isNatural(midi), root = Theory::mod12(midi) == rootPitch();
+                if (natural || root || shapeBox.getSelectedId() == allNotesId)
+                    marks.push_back({ s, f, root ? Style::root : natural ? Style::tone : Style::faint,
+                                      intervals ? utf8(Theory::intervalName(midi - rootPitch())) : nameOf(midi) });
+            }
+    }
+    else if (mode != Mode::quiz)
     {
         const auto& chosen = shape();
         const auto root = Theory::chooseRoot(rootPitch(), chosen);
@@ -220,11 +256,15 @@ void PracticeTab::updateBoard()
         if (!quizRunning())
         {
             for (int s = 0; s < Theory::numStrings; ++s)
-                for (int f = 0; f < FretQuiz::frets; ++f)
+                for (int f = 0; f <= Theory::numFrets; ++f)
                 {
-                    const auto& cell = quiz.cells[(size_t) s][(size_t) f];
-                    if (cell.asked > 0)
-                        marks.push_back({ s, f, Style::mastery, nameOf(Theory::midiAt(s, f)), cell.mastery });
+                    // Every note is written, to study before starting
+                    const int midi = Theory::midiAt(s, f);
+                    const auto* cell = f < FretQuiz::frets ? &quiz.cells()[(size_t) s][(size_t) f] : nullptr;
+                    if (cell != nullptr && cell->asked > 0)
+                        marks.push_back({ s, f, Style::mastery, nameOf(midi), cell->mastery });
+                    else if (!quiz.naturalsOnly || Theory::isNatural(midi))
+                        marks.push_back({ s, f, Style::faint, nameOf(midi) });
                 }
         }
         else
@@ -233,13 +273,23 @@ void PracticeTab::updateBoard()
                 marks.push_back({ wrongString, wrongFret, Style::bad, nameOf(Theory::midiAt(wrongString, wrongFret)) });
             if (quizState == QuizState::answered)
                 marks.push_back({ question.string, question.fret, wasShown ? Style::root : Style::good, nameOf(question.midi()) });
+            else if (namingQuiz())
+                marks.push_back({ question.string, question.fret, Style::root, "?" });
         }
     }
     board.setMarks(std::move(marks));
 
     startButton.setButtonText(quizRunning() ? "Stop" : "Start");
     showButton.setEnabled(quizState == QuizState::asking);
+    directionBox.setEnabled(!quizRunning());
     notesBox.setEnabled(!quizRunning());
+    for (int pitch = 0; pitch < 12; ++pitch)
+    {
+        nameButtons[pitch]->setVisible(mode == Mode::quiz && quizRunning() && namingQuiz()
+                                       && (!quiz.naturalsOnly || Theory::isNatural(pitch)));
+        nameButtons[pitch]->setToggleState(quizState == QuizState::answered && pitch == Theory::mod12(question.midi()),
+                                           juce::dontSendNotification);
+    }
     for (auto* button : stringButtons)
         button->setEnabled(!quizRunning());
     repaint();
@@ -252,7 +302,7 @@ void PracticeTab::fretClicked(int string, int fret)
         rootBox.setSelectedId(Theory::mod12(Theory::midiAt(string, fret)) + 1);
         return;
     }
-    if (quizState != QuizState::asking)
+    if (quizState != QuizState::asking || namingQuiz())
         return;
 
     wrongString = string;
@@ -359,7 +409,7 @@ void PracticeTab::timerCallback()
     if (quizState == QuizState::asking)
     {
         // A wrong note must last longer, so sliding to the right fret is not a mistake.
-        if (heardMidi >= 0 && silentCount == 0 && heardMidi != ignoredMidi
+        if (!namingQuiz() && heardMidi >= 0 && silentCount == 0 && heardMidi != ignoredMidi
             && heardCount >= (FretQuiz::accepts(question, heardMidi) ? 2 : 5))
         {
             ignoredMidi = heardMidi;
@@ -404,6 +454,8 @@ void PracticeTab::nextQuestion()
     missedThisQuestion = wasShown = false;
     wrongString = wrongFret = -1;
     feedback.clear();
+    for (auto* button : nameButtons)
+        button->setEnabled(true);
     ignoredMidi = heardMidi;   // Whatever still rings is not an answer
     questionStart = nowSeconds();
     updateBoard();
@@ -428,6 +480,21 @@ void PracticeTab::answer(int midi, int clickedString)
     updateBoard();
 }
 
+void PracticeTab::answerName(int pitch)
+{
+    if (quizState != QuizState::asking)
+        return;
+    if (pitch == Theory::mod12(question.midi()))
+    {
+        finishQuestion(false);
+        return;
+    }
+    missedThisQuestion = true;
+    feedback = "Not " + nameOf(pitch) + ". Try again";
+    nameButtons[pitch]->setEnabled(false);
+    updateBoard();
+}
+
 void PracticeTab::finishQuestion(bool shownByApp)
 {
     const double seconds = nowSeconds() - questionStart;
@@ -442,8 +509,9 @@ void PracticeTab::finishQuestion(bool shownByApp)
         ++timedAnswers;
     }
     wasShown = shownByApp;
-    feedback = shownByApp ? "Fret " + juce::String(question.fret)
-                          : "Yes, fret " + juce::String(question.fret) + "  (" + juce::String(seconds, 1) + " s)";
+    const auto solution = namingQuiz() ? nameOf(question.midi()) : "fret " + juce::String(question.fret);
+    feedback = shownByApp ? "It is " + solution
+                          : "Yes, " + solution + "  (" + juce::String(seconds, 1) + " s)";
     answeredAt = nowSeconds();
     quizState = QuizState::answered;
     updateBoard();
@@ -468,6 +536,30 @@ void PracticeTab::paint(juce::Graphics& g)
 
 void PracticeTab::paintExplore(juce::Graphics& g, juce::Rectangle<int> area) const
 {
+    if (showsEveryNote())
+    {
+        g.setColour(UiStyle::textBright);
+        g.setFont(UiStyle::makeFont(20.0f, true));
+        g.drawText("Every " + nameOf(rootPitch()) + " on the neck", area.removeFromTop(26), juce::Justification::centredLeft);
+        g.setColour(UiStyle::textNormal);
+        g.setFont(UiStyle::makeFont(14.0f));
+        for (const char* tip : { "Click a note, or choose it above, to see all the places where it is found.",
+                                 "There is no note between E and F, nor between B and C: they are one fret apart. The other natural notes are two frets apart.",
+                                 "From fret 12 the notes start again, one octave higher. The two E strings have the same notes." })
+        {
+            auto line = juce::String(tip);
+            if (naming == Theory::Naming::solfege)
+                line = line.replace("E and F", "Mi and Fa").replace("B and C", "Si and Do").replace("two E strings", "two Mi strings");
+            g.drawFittedText(line, area.removeFromTop(24), juce::Justification::centredLeft, 1, 0.7f);
+        }
+        area.removeFromTop(6);
+        g.setColour(shownMidi >= 0 ? UiStyle::good : UiStyle::textDim);
+        g.setFont(UiStyle::makeFont(15.0f));
+        g.drawText(shownMidi >= 0 ? "You play " + nameWithOctave(shownMidi) : "Play one note at a time",
+                   area.removeFromTop(24), juce::Justification::centredLeft);
+        return;
+    }
+
     const auto& chosen = shape();
     const auto root = Theory::chooseRoot(rootPitch(), chosen);
 
@@ -518,8 +610,11 @@ void PracticeTab::paintExplore(juce::Graphics& g, juce::Rectangle<int> area) con
 
 void PracticeTab::paintQuiz(juce::Graphics& g, juce::Rectangle<int> area) const
 {
-    auto title = area.removeFromTop(juce::jlimit(30, 64, area.getHeight() / 2));
-    auto message = area.removeFromTop(30);
+    const bool showsNames = quizRunning() && namingQuiz();
+    auto title = area.removeFromTop(showsNames ? 36 : juce::jlimit(30, 64, area.getHeight() / 2));
+    auto message = area.removeFromTop(showsNames ? 26 : 30);
+    if (showsNames)
+        area.removeFromTop(nameButtons[0]->getHeight() + 8);
     const auto summary = [&]
     {
         return juce::String(correctCount) + " right the first time"
@@ -535,26 +630,27 @@ void PracticeTab::paintQuiz(juce::Graphics& g, juce::Rectangle<int> area) const
                             : "Learn where every note is", title, juce::Justification::centredLeft);
         g.setColour(UiStyle::textNormal);
         g.setFont(UiStyle::makeFont(14.0f));
-        const bool anyProgress = std::any_of(quiz.cells.begin(), quiz.cells.end(), [](const auto& row)
+        const bool anyProgress = std::any_of(quiz.cells().begin(), quiz.cells().end(), [](const auto& row)
             { return std::any_of(row.begin(), row.end(), [](const FretQuiz::Cell& c) { return c.asked > 0; }); });
         g.drawFittedText(anyProgress ? "The neck shows what you know: green is known and fast, red needs work. Weak notes are asked more often."
-                                     : juce::String(questionsPerQuiz) + " questions. Choose the strings and press Start. Beginning with one or two strings is easier.",
+                                     : juce::String(questionsPerQuiz) + " questions. Study the neck above, choose the strings and press Start. One or two strings are easier to begin with.",
                          message, juce::Justification::centredLeft, 2);
         g.setColour(UiStyle::textDim);
         g.setFont(UiStyle::makeFont(13.0f));
-        g.drawFittedText("The app hears which note you play, not on which string. Check the string yourself.",
+        g.drawFittedText(namingQuiz() ? "Finding and naming notes have separate results."
+                                      : "The app hears which note you play, not on which string. Check the string yourself.",
                          area.removeFromTop(24), juce::Justification::centredLeft, 1);
         return;
     }
 
     g.setColour(UiStyle::textBright);
     g.setFont(UiStyle::makeFont((float) title.getHeight() * 0.62f, true));
-    g.drawFittedText(nameOf(question.midi()) + "  on the " + stringName(question.string) + " string", title, juce::Justification::centred, 1);
+    g.drawFittedText(namingQuiz() ? "Which note is this?" : nameOf(question.midi()) + "  on the " + stringName(question.string) + " string", title, juce::Justification::centred, 1);
 
     g.setColour(quizState == QuizState::asking ? (feedback.isEmpty() ? UiStyle::textDim : UiStyle::bad)
                                                : (wasShown ? UiStyle::accentText : UiStyle::good));
     g.setFont(UiStyle::makeFont(17.0f, true));
-    g.drawText(feedback.isEmpty() ? "Play it" : feedback, message, juce::Justification::centred);
+    g.drawText(feedback.isEmpty() ? (namingQuiz() ? "Choose its name" : "Play it") : feedback, message, juce::Justification::centred);
 
     g.setColour(UiStyle::textDim);
     g.setFont(UiStyle::makeFont(14.0f));
@@ -588,6 +684,8 @@ void PracticeTab::resized()
     board.setBounds(boardArea.reduced(10, 10));
 
     auto left = controlArea.reduced(14, 12), right = left;
+    directionBox.setBounds(right.removeFromLeft(130));
+    right.removeFromLeft(8);
     for (auto [box, width] : { std::pair<juce::ComboBox*, int> { &rootBox, 120 }, { &shapeBox, 190 }, { &positionBox, 200 }, { &labelBox, 140 } })
     {
         box->setBounds(left.removeFromLeft(width));
@@ -595,12 +693,25 @@ void PracticeTab::resized()
     }
 
     for (auto* button : stringButtons)
-        button->setBounds(right.removeFromLeft(52).withTrimmedRight(6));
-    right.removeFromLeft(8);
-    notesBox.setBounds(right.removeFromLeft(140));
-    startButton.setBounds(right.removeFromRight(100));
+        button->setBounds(right.removeFromLeft(44).withTrimmedRight(5));
+    right.removeFromLeft(4);
+    notesBox.setBounds(right.removeFromLeft(124));
+    startButton.setBounds(right.removeFromRight(80));
     right.removeFromRight(8);
-    showButton.setBounds(right.removeFromRight(100));
+    showButton.setBounds(right.removeFromRight(84));
+    layoutNameButtons();
+}
+
+void PracticeTab::layoutNameButtons()
+{
+    const auto area = infoArea.reduced(20, 14);
+    auto row = area.withTrimmedTop(36 + 26).withHeight(40);
+    const int count = quiz.naturalsOnly ? 7 : 12;
+    const int width = juce::jmin(90, row.getWidth() / count);
+    row = row.withSizeKeepingCentre(width * count, row.getHeight());
+    for (int pitch = 0; pitch < 12; ++pitch)
+        nameButtons[pitch]->setBounds(quiz.naturalsOnly && !Theory::isNatural(pitch) ? row.withWidth(0)
+                                                                                     : row.removeFromLeft(width).reduced(3, 0));
 }
 
 //==============================================================================
@@ -621,6 +732,7 @@ void PracticeTab::loadProgress()
     restore(rootBox, "root");
     restore(shapeBox, "shape");
     restore(labelBox, "labels");
+    restore(directionBox, "direction");
     restore(notesBox, "notes");
     positionId = juce::jlimit(1, 6, xml->getIntAttribute("position", 1));
 
@@ -635,7 +747,7 @@ void PracticeTab::loadProgress()
         const int s = fret->getIntAttribute("string", -1), f = fret->getIntAttribute("fret", -1);
         if (s < 0 || s >= Theory::numStrings || f < 0 || f >= FretQuiz::frets)
             continue;
-        auto& cell = quiz.cells[(size_t) s][(size_t) f];
+        auto& cell = quiz.results[fret->getBoolAttribute("named") ? 1 : 0][(size_t) s][(size_t) f];
         cell.mastery = juce::jlimit(0.0f, 1.0f, (float) fret->getDoubleAttribute("mastery"));
         cell.asked = juce::jmax(0, fret->getIntAttribute("asked"));
         cell.missed = juce::jmax(0, fret->getIntAttribute("missed"));
@@ -649,6 +761,7 @@ void PracticeTab::saveProgress() const
     xml.setAttribute("root", rootBox.getSelectedId());
     xml.setAttribute("shape", shapeBox.getSelectedId());
     xml.setAttribute("labels", labelBox.getSelectedId());
+    xml.setAttribute("direction", directionBox.getSelectedId());
     xml.setAttribute("notes", notesBox.getSelectedId());
     xml.setAttribute("position", positionId);
     jam.saveTo(xml);
@@ -658,14 +771,18 @@ void PracticeTab::saveProgress() const
     {
         if (quiz.stringsUsed[(size_t) s])
             strings |= 1 << s;
-        for (int f = 0; f < FretQuiz::frets; ++f)
+        for (int i = 0; i < 2 * FretQuiz::frets; ++i)
         {
-            const auto& cell = quiz.cells[(size_t) s][(size_t) f];
+            const bool named = i >= FretQuiz::frets;
+            const int f = i % FretQuiz::frets;
+            const auto& cell = quiz.results[named ? 1 : 0][(size_t) s][(size_t) f];
             if (cell.asked == 0)
                 continue;
             auto* fret = xml.createNewChildElement("FRET");
             fret->setAttribute("string", s);
             fret->setAttribute("fret", f);
+            if (named)
+                fret->setAttribute("named", 1);
             fret->setAttribute("mastery", cell.mastery);
             fret->setAttribute("asked", cell.asked);
             fret->setAttribute("missed", cell.missed);
