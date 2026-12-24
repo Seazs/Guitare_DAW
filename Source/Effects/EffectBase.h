@@ -63,6 +63,9 @@ public:
         process(buffer, 0, numSamples);
     }
 
+    // Message thread, before prepareToPlay. Only plugins use it.
+    virtual void setPlayHead(juce::AudioPlayHead*) {}
+
     // Audio thread: release the notes that are still held.
     virtual void releaseNotes() {}
 

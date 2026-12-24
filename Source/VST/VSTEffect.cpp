@@ -43,9 +43,17 @@ bool VSTEffect::loadPlugin(double sampleRate, int blockSize)
         return false;
     }
 
+    pluginInstance->setPlayHead(playHead);
     configureBuses();
     pluginInstance->addListener(this);
     return true;
+}
+
+void VSTEffect::setPlayHead(juce::AudioPlayHead* newPlayHead)
+{
+    playHead = newPlayHead;
+    if (pluginInstance != nullptr)
+        pluginInstance->setPlayHead(playHead);
 }
 
 // Prefer a stereo chain, but accept whatever the plugin insists on.

@@ -37,6 +37,13 @@ Built-in pedals: Noise Gate, Compressor, Overdrive, Distortion, Amp, Cabinet, EQ
 - The small tuner at the bottom left shows the note you play. Click it, or press **T**, for the full-screen tuner. **Esc** or a click closes it.
 - The **CPU** meter in the header shows how much of each audio block is used. It turns red above 70 %, where the sound may crackle.
 
+### Tempo
+
+- The header sets the tempo: drag the **BPM**, double-click it to type, or press **Tap** on the beat.
+- **Play/Stop** runs the tempo clock. VST3 plugins receive the BPM, the beat position and the play state, so arpeggiators, sequencers and synced delays follow it. The looper has its own buttons.
+- **Click** is the metronome. The looper never records it.
+- A recorded loop fixes the tempo until the looper is cleared.
+
 ### VST3 plugins
 
 The plugin list is saved after the first scan. Use **Rescan plugins** in the **+** menu to update it.
@@ -62,6 +69,9 @@ On Windows, the default scan locations are:
 The Looper tab supports up to ten lanes:
 
 - Press **Space** or click **Record** to record the first loop, and again to finish it. It sets the loop length.
+- **Tempo** chooses how the first loop is made, while the looper is empty:
+  - **Free: loop sets the tempo**: record any length. The BPM is worked out from it. If the guess is wrong, change the number of beats.
+  - **Grid: tempo sets the loop**: four clicks, then the recording and the plugins that follow the tempo start together, from the beginning of their pattern. Choose a length in bars and the recording stops by itself, or **Manual** and press **Record** again to finish: the loop is rounded to whole bars, so slightly early or late is fine.
 - While playing, press **Space** or click **Add layer**: the next free lane records for one loop, starting at the loop start.
 - The ring shows the loop position: red while recording, amber while a layer waits for the loop start.
 - Press **Esc** or click **Stop** to stop.

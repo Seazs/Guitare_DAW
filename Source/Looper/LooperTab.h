@@ -16,7 +16,8 @@ public:
     {
         Stopped = 0,
         Playing = 1,
-        FirstRecording = 2
+        FirstRecording = 2,
+        CountIn = 3         // waiting for the bar where the first recording starts
     };
 
     struct TrackState
@@ -39,8 +40,10 @@ public:
     ~LooperTabComponent() override;
 
     void prepareToPlay(double sampleRate, int blockSize);
+    void beginBlock();      // audio thread, before the tracks: applies commands and sets the tempo
     void process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples);
     void releaseResources();
+    bool isTempoLocked() const { return tempoLocked.load(); }
 
     std::unique_ptr<juce::XmlElement> createStateXml() const;
     void restoreStateFromXml(const juce::XmlElement& stateXml);
@@ -91,7 +94,16 @@ private:
     void handleStopCommand();
     void handleClearCommand();
     void ensureLaneUiExists(int laneIndex);
-    void startFirstRecording();
+    void startFirstRecording(bool onGrid);
+    void startCountIn();
+    void finishOnGrid();
+    void completeGridLoop(int lengthSamples, int playPosition);
+    int getGridLength(int recordedSamples) const;
+    void restartLoopPhase(double ppq);
+    void updateTempo();
+    bool isDrivableLength(int beats, int lengthSamples) const;
+    int guessLoopBeats(int lengthSamples) const;
+    void refreshTempoControls();
     void armNextRecording();
     void beginRecordingTrack(int trackIndex, int targetLengthSamples, bool firstRecording);
     void finalizeRecordingTrack(int trackIndex);
@@ -135,6 +147,10 @@ private:
     juce::ToggleButton autoTrimCapturedToggle { "Auto-trim first loop" };
     juce::ToggleButton seamAuditionToggle { "Audition seam" };
     juce::Rectangle<int> toolbarArea;
+    juce::Label tempoModeLabel;
+    juce::ComboBox tempoModeBox;
+    juce::ComboBox loopBeatsBox;
+    juce::ComboBox gridBarsBox;
     juce::ComboBox seamPreviewLengthBox;
     juce::TextButton saveLoopButton { "Save set" };
     juce::TextButton loadLoopButton { "Load set" };
@@ -166,6 +182,26 @@ private:
     std::atomic<int> lastLayerIndex { -1 };
     std::atomic<int> roundTripLatency { 0 };
     TrackEngine* engine = nullptr;
+
+    // Tempo. Free: the first loop sets the tempo. Grid: the tempo sets the length of the loop.
+    std::atomic<bool> gridMode { false };
+    std::atomic<int> gridBars { 0 };            // 0: until Record is pressed again
+    std::atomic<bool> gridLoop { false };       // the current loop was recorded on the grid
+    std::atomic<int> loopBeats { 0 };           // 0: too short or long to have a tempo
+    std::atomic<int> requestedBeats { -1 };     // -1: nothing asked, 0: guess
+    std::atomic<bool> tempoLocked { false };
+    // Audio thread, or under processLock
+    bool loopBeatsChosen = false;
+    int tempoLoopLength = 0;
+    double loopStartPpq = 0.0;
+    juce::int64 loopsPlayed = 0;
+    bool clockRanBeforeCountIn = false;
+    bool gridClosedByItself = false;            // at the chosen length, without a press
+    bool gridFinishPressed = false;
+    // Written by the audio thread, shown by the interface
+    std::atomic<double> gridBarSamples { 0.0 };
+    std::atomic<int> gridTargetSamples { 0 };   // 0: still open
+
     juce::uint32 midiClearPressedAt = 0;
     bool clearDialogOpen = false;
 

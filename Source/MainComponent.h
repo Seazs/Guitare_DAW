@@ -8,6 +8,7 @@
 #include "Looper/LooperTab.h"
 #include "TunerComponent.h"
 #include "TunerView.h"
+#include "TempoBar.h"
 #include "UiStyle.h"
 
 class MainComponent : public juce::AudioAppComponent, private juce::Timer
@@ -68,6 +69,7 @@ private:
 
     VSTPluginManager vstPluginManager;
     TrackEngine engine { vstPluginManager };
+    TempoBar tempoBar { engine.clock };
     std::unique_ptr<TracksWorkspace> tracksWorkspace;
     juce::TooltipWindow tooltipWindow { this };
 

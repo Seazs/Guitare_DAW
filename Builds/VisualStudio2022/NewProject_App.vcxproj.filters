@@ -3609,6 +3609,9 @@
     <ClCompile Include="..\..\Source\Effects\ReverbEffect.cpp">
       <Filter>NewProject\effects</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Source\TempoBar.cpp">
+      <Filter>NewProject\Source</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Source\TunerView.cpp">
       <Filter>NewProject\Source</Filter>
     </ClCompile>
@@ -7813,6 +7816,12 @@
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\ReverbEffect.h">
       <Filter>NewProject\effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\TempoClock.h">
+      <Filter>NewProject\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\TempoBar.h">
+      <Filter>NewProject\Source</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\TunerView.h">
       <Filter>NewProject\Source</Filter>

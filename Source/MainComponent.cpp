@@ -143,6 +143,8 @@ MainComponent::MainComponent()
     UiStyle::setThemeColour(cpuLabel, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(cpuLabel);
 
+    tempoBar.isTempoLocked = [this] { return looperTabComponent != nullptr && looperTabComponent->isTempoLocked(); };
+    addAndMakeVisible(tempoBar);
 
     masterLabel.setText("Master", juce::dontSendNotification);
     masterLabel.setFont(juce::Font(juce::FontOptions(12.0f)));
@@ -192,6 +194,7 @@ MainComponent::MainComponent()
     // Looper tab
     setupLoopTab();
 
+    engine.looperBeginCallback = [this] { looperTabComponent->beginBlock(); };
     engine.looperCallback = [this](juce::AudioBuffer<float>& buffer, int numSamples)
     {
         looperTabComponent->process(buffer, 0, numSamples);
@@ -642,6 +645,8 @@ void MainComponent::resized()
     topBar.removeFromLeft(60);
     appTitle.setBounds(topBar.removeFromLeft(110).reduced(0, 8));
     topBar.removeFromRight(336);
+    tempoBar.setBounds(topBar.removeFromLeft(290).withTrimmedTop(18).withHeight(40));
+    topBar.removeFromLeft(8);
     auto masterArea = topBar.removeFromRight(juce::jmin(330, topBar.getWidth())).reduced(0, 12);
     auto meterRow = masterArea.removeFromBottom(6);
     masterLabel.setBounds(masterArea.removeFromLeft(56));

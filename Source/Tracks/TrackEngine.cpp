@@ -120,6 +120,7 @@ void TrackEngine::prepareToPlay(double sampleRate, int blockSize, int numInputs)
     looperBus.setSize(2, currentBlockSize);
     directBus.setSize(2, currentBlockSize);
 
+    clock.prepare(currentSampleRate);
     smoothedMaster.reset(currentSampleRate, 0.02);
     smoothedMaster.setCurrentAndTargetValue(masterGain.load());
 
@@ -224,6 +225,11 @@ void TrackEngine::fillInput(juce::AudioBuffer<float>& destination, int mode, int
 
 void TrackEngine::processChunk(const RenderGraph& graph, int numSamples)
 {
+    // The looper can move the clock, so it goes first: every plugin then sees the same position.
+    clock.beginBlock(numSamples);
+    if (looperBeginCallback)
+        looperBeginCallback();
+
     if (tunerCallback)
     {
         fillInput(tunerBuffer, tunerInput.load(), numSamples);
@@ -300,6 +306,9 @@ void TrackEngine::processChunk(const RenderGraph& graph, int numSamples)
 
     for (int channel = 0; channel < 2; ++channel)
         directBus.addFrom(channel, 0, looperBus, channel, 0, numSamples);
+
+    clock.addClicks(directBus, numSamples);     // after the looper, which must not record it
+    clock.endBlock(numSamples);
 
     smoothedMaster.setTargetValue(masterGain.load());
     smoothedMaster.applyGain(directBus, numSamples);
@@ -578,6 +587,7 @@ void TrackEngine::restoreEffects(Track& track, const juce::XmlElement& xml)
     {
         if (auto effect = EffectFactory::createFromXml(*child, pluginManager))
         {
+            effect->setPlayHead(&clock);
             effect->prepareToPlay(currentSampleRate, currentBlockSize);
             track.effects.push_back(std::move(effect));
         }
@@ -618,6 +628,7 @@ void TrackEngine::moveTrack(const TrackPtr& track, int delta)
 
 void TrackEngine::addEffect(const TrackPtr& track, const EffectPtr& effect, int index)
 {
+    effect->setPlayHead(&clock);
     effect->prepareToPlay(currentSampleRate, currentBlockSize);
 
     auto& list = track->effects;
@@ -715,6 +726,8 @@ std::unique_ptr<juce::XmlElement> TrackEngine::createStateXml() const
 {
     auto xml = std::make_unique<juce::XmlElement>("TRACKS");
     xml->setAttribute("masterGain", masterGain.load());
+    xml->setAttribute("bpm", clock.getBpm());
+    xml->setAttribute("metronome", clock.metronome.load());
 
     for (const auto& track : tracks)
         xml->addChildElement(createTrackXml(*track).release());
@@ -726,6 +739,8 @@ std::unique_ptr<juce::XmlElement> TrackEngine::createStateXml() const
 void TrackEngine::restoreStateFromXml(const juce::XmlElement& xml)
 {
     masterGain.store(safeGain(xml.getDoubleAttribute("masterGain", 1.0)));
+    clock.setBpm(xml.getDoubleAttribute("bpm", 120.0));
+    clock.metronome.store(xml.getBoolAttribute("metronome", false));
 
     for (auto* child : xml.getChildWithTagNameIterator("TRACK"))
         addTrackFromXml(*child);

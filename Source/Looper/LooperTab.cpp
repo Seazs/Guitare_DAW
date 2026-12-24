@@ -7,7 +7,8 @@ namespace
     constexpr float trimThreshold = 0.0125f;
     constexpr int laneHeight = 156;
     constexpr int laneSpacing = 10;
-    constexpr int toolbarHeight = 112;
+    constexpr int manualLengthId = 1000;
+    constexpr int toolbarHeight = 150;
     constexpr double reservedFirstLoopSeconds = 90.0;
 }
 
@@ -47,10 +48,29 @@ public:
         juce::String big, small;
         if (mode == TransportMode::FirstRecording)
         {
-            const double seconds = owner.tracks[0].recordPosition / rate;
-            progress = (float) std::fmod(seconds / 4.0, 1.0);
-            big = juce::String(seconds, 1);
+            const int recorded = owner.tracks[0].recordPosition;
+            const double seconds = recorded / rate;
+            const double bar = owner.gridBarSamples.load();
+            const int target = owner.gridTargetSamples.load();
+            if (owner.gridLoop.load() && bar > 0.0)
+            {
+                progress = target > 0 ? (float) recorded / (float) target : (float) std::fmod(recorded / bar, 1.0);
+                big = juce::String((int) (recorded / bar) + 1);
+                if (target > 0)
+                    big << "/" << juce::roundToInt(target / bar);
+            }
+            else
+            {
+                progress = (float) std::fmod(seconds / 4.0, 1.0);
+                big = juce::String(seconds, 1);
+            }
             small = "rec";
+        }
+        else if (mode == TransportMode::CountIn)
+        {
+            const int beat = owner.engine->clock.getDisplayBeat();
+            big = beat < 0 ? juce::String("-") : juce::String(beat + 1);
+            small = "count-in";
         }
         else if (loopLength > 0)
         {
@@ -158,8 +178,10 @@ public:
         const bool ready = track.ready.load();
         levelSlider.setEnabled(true);
         const bool isFirstLoop = laneIndex == owner.masterTrackIndex.load();
-        autoTrimButton.setEnabled(ready && isFirstLoop);
-        autoTrimButton.setTooltip(isFirstLoop || !ready
+        const bool onGrid = owner.gridLoop.load();
+        autoTrimButton.setEnabled(ready && isFirstLoop && !onGrid);
+        autoTrimButton.setTooltip(onGrid ? "This loop lasts whole bars: trimming would move it off the tempo"
+            : isFirstLoop || !ready
             ? "Cut the silence at both ends"
             : "Only the first loop can be trimmed: trimming a layer would move it out of time");
         clearButton.setEnabled(ready || track.recording.load());
@@ -556,6 +578,44 @@ LooperTabComponent::LooperTabComponent()
     };
     addAndMakeVisible(seamPreviewLengthBox);
 
+    tempoModeLabel.setText("Tempo", juce::dontSendNotification);
+    tempoModeLabel.setFont(UiStyle::makeFont(13.0f));
+    UiStyle::setThemeColour(tempoModeLabel, juce::Label::textColourId, UiStyle::textDim);
+    addAndMakeVisible(tempoModeLabel);
+
+    tempoModeBox.addItem("Free: loop sets the tempo", 1);
+    tempoModeBox.addItem("Grid: tempo sets the loop", 2);
+    tempoModeBox.setSelectedId(1, juce::dontSendNotification);
+    tempoModeBox.setTooltip("Free: record any length, the BPM follows.\n"
+                            "Grid: four clicks, then plugins that follow the tempo and the recording start together. The loop lasts whole bars.\n"
+                            "Clear the looper to change this.");
+    tempoModeBox.onChange = [this] { gridMode.store(tempoModeBox.getSelectedId() == 2); };
+    addAndMakeVisible(tempoModeBox);
+
+    for (const int beats : { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 24, 28, 32,
+                             40, 48, 56, 64, 80, 96, 112, 128, 256, 512, 1024 })
+        loopBeatsBox.addItem(juce::String(beats) + (beats == 1 ? " beat" : " beats"), beats);
+    loopBeatsBox.setTextWhenNothingSelected("Beats");
+    loopBeatsBox.setTooltip("How many beats the first loop lasts. Change it if the BPM was guessed wrong.");
+    loopBeatsBox.onChange = [this]
+    {
+        if (loopBeatsBox.getSelectedId() > 0)
+            requestedBeats.store(loopBeatsBox.getSelectedId());
+    };
+    addAndMakeVisible(loopBeatsBox);
+
+    gridBarsBox.addItem("Manual", manualLengthId);
+    for (const int bars : { 1, 2, 4, 8, 12, 16, 32 })
+        gridBarsBox.addItem(juce::String(bars) + (bars == 1 ? " bar" : " bars"), bars);
+    gridBarsBox.setSelectedId(manualLengthId, juce::dontSendNotification);
+    gridBarsBox.setTooltip("Length of the first loop. The recording stops by itself.\n"
+                           "Manual: press Record again to finish.");
+    gridBarsBox.onChange = [this]
+    {
+        gridBars.store(gridBarsBox.getSelectedId() == manualLengthId ? 0 : gridBarsBox.getSelectedId());
+    };
+    addChildComponent(gridBarsBox);
+
     saveLoopButton.onClick = [this] { saveNamedLoopSet(); };
     addAndMakeVisible(saveLoopButton);
 
@@ -631,6 +691,8 @@ std::unique_ptr<juce::XmlElement> LooperTabComponent::createStateXml() const
     auto stateXml = std::make_unique<juce::XmlElement>("LOOPER_STATE");
     stateXml->setAttribute("trackCount", currentTrackCount);
     stateXml->setAttribute("autoTrimCapturedEnabled", autoTrimCapturedEnabled.load());
+    stateXml->setAttribute("gridMode", gridMode.load());
+    stateXml->setAttribute("gridBars", gridBars.load());
     stateXml->setAttribute("loopDirectory", defaultLoopDirectory.getFullPathName());
 
     for (int laneIndex = 0; laneIndex < currentTrackCount; ++laneIndex)
@@ -737,7 +799,8 @@ void LooperTabComponent::showLoadLoopSetDialog()
 juce::String LooperTabComponent::getAutosaveParameterSignature() const
 {
     juce::String signature;
-    signature << currentTrackCount << '|' << (int) autoTrimCapturedEnabled.load();
+    signature << currentTrackCount << '|' << (int) autoTrimCapturedEnabled.load()
+              << '|' << loopBeats.load() << '|' << (int) gridLoop.load();
     for (int laneIndex = 0; laneIndex < currentTrackCount; ++laneIndex)
     {
         const auto& track = tracks[laneIndex];
@@ -906,6 +969,8 @@ bool LooperTabComponent::saveLoopSet(const juce::File& directory, bool writeAudi
     stateXml->setAttribute("sampleRate", currentSampleRate);
     stateXml->setAttribute("trackCount", currentTrackCount);
     stateXml->setAttribute("autoTrimCapturedEnabled", autoTrimCapturedEnabled.load());
+    stateXml->setAttribute("loopBeats", loopBeats.load());
+    stateXml->setAttribute("gridLoop", gridLoop.load());
 
     {
         const juce::ScopedLock lock(trackBufferLock);
@@ -1030,11 +1095,16 @@ bool LooperTabComponent::loadLoopSet(const juce::File& directory)
         }
     }
 
-    transportMode.store(static_cast<int>(TransportMode::Stopped));
-    recordingTrackIndex.store(-1);
-    armedTrackIndex.store(-1);
-    lastLayerIndex.store(-1);
-    recalculateMasterLoop();
+    {
+        const juce::ScopedLock processGuard(processLock);
+        transportMode.store(static_cast<int>(TransportMode::Stopped));
+        recordingTrackIndex.store(-1);
+        armedTrackIndex.store(-1);
+        lastLayerIndex.store(-1);
+        recalculateMasterLoop();
+        gridLoop.store(stateXml->getBoolAttribute("gridLoop", false));
+        requestedBeats.store(juce::jmax(0, stateXml->getIntAttribute("loopBeats", 0)));
+    }
     refreshLaneUi();
     audioRevision.fetch_add(1);
     return true;
@@ -1048,6 +1118,14 @@ void LooperTabComponent::restoreStateFromXml(const juce::XmlElement& stateXml)
     auto autoTrimState = stateXml.getBoolAttribute("autoTrimCapturedEnabled", true);
     autoTrimCapturedEnabled.store(autoTrimState);
     autoTrimCapturedToggle.setToggleState(autoTrimState, juce::dontSendNotification);
+
+    const bool grid = stateXml.getBoolAttribute("gridMode", false);
+    gridMode.store(grid);
+    tempoModeBox.setSelectedId(grid ? 2 : 1, juce::dontSendNotification);
+    const int bars = stateXml.getIntAttribute("gridBars", 0);
+    const bool knownLength = bars > 0 && gridBarsBox.indexOfItemId(bars) >= 0;
+    gridBars.store(knownLength ? bars : 0);
+    gridBarsBox.setSelectedId(knownLength ? bars : manualLengthId, juce::dontSendNotification);
 
     const auto savedDirectory = stateXml.getStringAttribute("loopDirectory");
     if (savedDirectory.isNotEmpty())
@@ -1193,6 +1271,13 @@ void LooperTabComponent::resized()
     place(switchRow, seamAuditionToggle, 124);
     seamPreviewLengthBox.setBounds(switchRow.removeFromLeft(84).reduced(0, roomy ? 5 : 1));
 
+    toolbar.removeFromTop(8);
+    auto tempoRow = toolbar.removeFromTop(30);
+    place(tempoRow, tempoModeLabel, 52);
+    place(tempoRow, tempoModeBox, 220);
+    gridBarsBox.setBounds(tempoRow.withWidth(110));     // one or the other is shown
+    place(tempoRow, loopBeatsBox, 110);
+
     toolbar.removeFromTop(10);
     auto fileRow = toolbar.removeFromTop(30);
     place(fileRow, saveLoopButton, 100);
@@ -1229,6 +1314,7 @@ void LooperTabComponent::timerCallback()
         seamAuditionToggle.setToggleState(false, juce::dontSendNotification);
     }
     recordArmButton.setButtonText(getRecordButtonText());
+    refreshTempoControls();
     undoButton.setEnabled(lastLayerIndex.load() >= 0 || recordingTrackIndex.load() > 0);
     clearButton.setEnabled(getTrackCountReady() > 0 || recordingTrackIndex.load() >= 0);
 
@@ -1247,6 +1333,8 @@ juce::String LooperTabComponent::getRecordButtonText() const
     const auto mode = static_cast<TransportMode>(transportMode.load());
     if (mode == TransportMode::FirstRecording)
         return "Finish loop";
+    if (mode == TransportMode::CountIn)
+        return "Count-in...";
     if (mode == TransportMode::Stopped)
         return getTrackCountReady() == 0 ? "Record" : "Play";
     if (recordingTrackIndex.load() >= 0 || armedTrackIndex.load() >= 0)
@@ -1272,6 +1360,9 @@ void LooperTabComponent::prepareRecordingMemory()
     {
         lane = 0;
         samples = (int) (reservedFirstLoopSeconds * currentSampleRate);
+        if (gridMode.load() && engine != nullptr)
+            samples = juce::jmax(samples, (int) (gridBars.load() * TempoClock::beatsPerBar * 60.0
+                                                 / engine->clock.getBpm() * currentSampleRate) + 2);
     }
     else if (masterLoopLengthSamples.load() > 0)
     {
@@ -1445,10 +1536,15 @@ void LooperTabComponent::handleSpaceCommand()
 
     if (mode == TransportMode::Stopped)
     {
-        if (getTrackCountReady() == 0)
-            startFirstRecording();
-        else
+        if (getTrackCountReady() > 0)
+        {
             transportMode.store(static_cast<int>(TransportMode::Playing));
+            restartLoopPhase(0.0);
+        }
+        else if (gridMode.load() && engine != nullptr)
+            startCountIn();
+        else
+            startFirstRecording(false);
 
         masterTimelinePosition.store(0);
         return;
@@ -1456,12 +1552,25 @@ void LooperTabComponent::handleSpaceCommand()
 
     if (activeRecordTrack >= 0)
     {
-        if (mode == TransportMode::FirstRecording)
+        if (mode == TransportMode::FirstRecording && gridLoop.load())
+        {
+            finishOnGrid();
+        }
+        else if (mode == TransportMode::FirstRecording)
         {
             finalizeRecordingTrack(activeRecordTrack);
+            restartLoopPhase(0.0);
             transportMode.store(static_cast<int>(TransportMode::Playing));
         }
 
+        return;
+    }
+
+    // The loop just closed by itself: this press was meant to finish it, not to add a layer.
+    if (gridClosedByItself && loopsPlayed == 0
+        && masterTimelinePosition.load() < gridBarSamples.load() * 0.5)
+    {
+        gridClosedByItself = false;
         return;
     }
 
@@ -1479,9 +1588,17 @@ void LooperTabComponent::handleClearCommand()
     clearAllTracks();
 }
 
-void LooperTabComponent::startFirstRecording()
+void LooperTabComponent::startFirstRecording(bool onGrid)
 {
     clearTrack(0);
+    gridLoop.store(onGrid);
+    gridTargetSamples = 0;
+    gridFinishPressed = false;
+    if (onGrid)
+    {
+        gridBarSamples = engine->clock.getSamplesPerBeat() * TempoClock::beatsPerBar;
+        gridTargetSamples = juce::roundToInt(gridBars.load() * gridBarSamples.load());
+    }
     transportMode.store(static_cast<int>(TransportMode::FirstRecording));
     masterTrackIndex.store(0);
     masterTimelinePosition.store(0);
@@ -1546,7 +1663,7 @@ void LooperTabComponent::finalizeRecordingTrack(int trackIndex)
 
     // Only the first loop: trimming a layer would move it out of time with the loop.
     const bool firstLoop = trackIndex == masterTrackIndex.load() || masterTrackIndex.load() < 0;
-    if (autoTrimCapturedEnabled.load() && firstLoop)
+    if (autoTrimCapturedEnabled.load() && firstLoop && !gridLoop.load())
         autoTrimTrack(trackIndex);
     if (capturedSamples > 0 && !firstLoop)
         lastLayerIndex.store(trackIndex);
@@ -1573,7 +1690,29 @@ void LooperTabComponent::stopTransport()
 {
     const int activeRecordTrack = recordingTrackIndex.load();
 
-    if (activeRecordTrack >= 0)
+    if (activeRecordTrack == 0 && gridLoop.load()
+        && transportMode.load() == static_cast<int>(TransportMode::FirstRecording))
+    {
+        // Under half a bar is a false start. Otherwise the last bar is completed with silence.
+        auto& track = tracks[0];
+        const int recorded = track.recordPosition;
+        const int length = getGridLength(recorded);
+        if (recorded < gridBarSamples * 0.5)
+        {
+            clearTrack(0);
+        }
+        else
+        {
+            if (recorded < length)
+            {
+                ensureRecordingCapacity(track, length, currentChannelCount, true);
+                const juce::ScopedLock lock(trackBufferLock);
+                track.buffer.clear(recorded, length - recorded);
+            }
+            completeGridLoop(length, 0);
+        }
+    }
+    else if (activeRecordTrack >= 0)
         finalizeRecordingTrack(activeRecordTrack);
 
     armedTrackIndex.store(-1);
@@ -1781,6 +1920,10 @@ void LooperTabComponent::setTrackTrimPercent(int trackIndex, bool startTrim, flo
     if (trackIndex < 0 || trackIndex >= currentTrackCount)
         return;
 
+    // Trimming would move a loop that lasts whole bars off the tempo.
+    if (gridLoop.load() && trackIndex == masterTrackIndex.load())
+        return;
+
     auto& track = tracks[trackIndex];
     auto clampPercent = [](float value)
     {
@@ -1851,8 +1994,12 @@ juce::String LooperTabComponent::getTransportStatusText() const
     const int loopSamples = masterLoopLengthSamples.load();
 
     juce::String status = mode == TransportMode::Playing ? "Playing"
-                        : mode == TransportMode::FirstRecording ? "Recording the first loop" : "Stopped";
+                        : mode == TransportMode::FirstRecording ? "Recording the first loop"
+                        : mode == TransportMode::CountIn ? "Count-in: play after four clicks"
+                        : "Stopped";
 
+    if (mode == TransportMode::FirstRecording && gridLoop.load())
+        status << (gridTargetSamples.load() > 0 ? ", stops by itself" : ", press Record again to finish");
     if (readyTracks > 0)
         status << ", " << readyTracks << (readyTracks == 1 ? " lane" : " lanes");
     if (loopSamples > 0)
@@ -2071,7 +2218,6 @@ void LooperTabComponent::process(juce::AudioBuffer<float>& buffer, int startSamp
 
     const juce::ScopedLock processGuard(processLock);
     currentChannelCount = buffer.getNumChannels();
-    handlePendingCommands();
 
     if (seamAuditionEnabled.load()
         && recordingTrackIndex.load() < 0
@@ -2090,6 +2236,25 @@ void LooperTabComponent::process(juce::AudioBuffer<float>& buffer, int startSamp
     while (remaining > 0)
     {
         int segmentSamples = remaining;
+
+        if (transportMode.load() == static_cast<int>(TransportMode::CountIn))
+        {
+            const auto& clock = engine->clock;
+            const double untilStart = -clock.getPpq() * clock.getSamplesPerBeat() - (offset - startSample);
+            if (untilStart > remaining - 0.5)
+                return;
+            const int skipped = juce::jlimit(0, remaining - 1, juce::roundToInt(untilStart));
+            startFirstRecording(true);
+            remaining -= skipped;
+            offset += skipped;
+            continue;
+        }
+
+        const bool closingOnGrid = transportMode.load() == static_cast<int>(TransportMode::FirstRecording)
+            && gridLoop.load() && gridTargetSamples > 0;
+        if (closingOnGrid)
+            segmentSamples = juce::jmin(segmentSamples, juce::jmax(1, gridTargetSamples - tracks[0].recordPosition));
+
         const int loopLength = juce::jmax(1, masterLoopLengthSamples.load());
 
         if (transportMode.load() == static_cast<int>(TransportMode::Playing)
@@ -2110,12 +2275,205 @@ void LooperTabComponent::process(juce::AudioBuffer<float>& buffer, int startSamp
         {
             const int nextPosition = masterTimelinePosition.load() + segmentSamples;
             masterTimelinePosition.store(nextPosition % loopLength);
+            if (nextPosition >= loopLength)
+                ++loopsPlayed;
+        }
+
+        if (closingOnGrid && tracks[0].recordPosition >= gridTargetSamples)
+        {
+            completeGridLoop(gridTargetSamples, 0);
+            gridClosedByItself = !gridFinishPressed;
         }
 
         remaining -= segmentSamples;
         offset += segmentSamples;
     }
 }
+
+//==============================================================================
+// Tempo
+
+bool LooperTabComponent::isDrivableLength(int beats, int lengthSamples) const
+{
+    if (beats <= 0 || lengthSamples <= 0)
+        return false;
+    const double bpm = 60.0 * beats * currentSampleRate / lengthSamples;
+    return bpm >= TempoClock::minBpm && bpm <= TempoClock::maxBpm;
+}
+
+// The power of two that gives the tempo closest to the current one. 0 if there is none.
+int LooperTabComponent::guessLoopBeats(int lengthSamples) const
+{
+    int best = 0;
+    double bestDistance = 0.0;
+    for (int beats = 1; beats <= 1024; beats *= 2)
+    {
+        if (!isDrivableLength(beats, lengthSamples))
+            continue;
+        const double bpm = 60.0 * beats * currentSampleRate / lengthSamples;
+        const double distance = std::abs(std::log(bpm / engine->clock.getBpm()));
+        if (best == 0 || distance < bestDistance)
+        {
+            best = beats;
+            bestDistance = distance;
+        }
+    }
+    return best;
+}
+
+void LooperTabComponent::restartLoopPhase(double ppq)
+{
+    loopStartPpq = ppq;
+    gridClosedByItself = false;
+    loopsPlayed = 0;
+}
+
+void LooperTabComponent::beginBlock()
+{
+    const juce::ScopedLock processGuard(processLock);
+    handlePendingCommands();
+    if (engine != nullptr)
+        updateTempo();
+}
+
+// While a loop plays it is the master: the clock takes its position from the loop, so
+// plugins that follow the tempo cannot drift away from it.
+void LooperTabComponent::updateTempo()
+{
+    auto& clock = engine->clock;
+    const int length = masterLoopLengthSamples.load();
+    const int requested = requestedBeats.exchange(-1);
+
+    if (transportMode.load() == static_cast<int>(TransportMode::CountIn) && !clock.isRunning())
+        stopTransport();
+
+    const auto mode = static_cast<TransportMode>(transportMode.load());
+    const bool gridRecording = mode == TransportMode::CountIn
+        || (mode == TransportMode::FirstRecording && gridLoop.load());
+    if (mode != TransportMode::CountIn)
+    {
+        clock.endCountIn();
+        if (clock.getPpq() < 0.0 && clock.isRunning())      // cancelled: back to how it was
+        {
+            clock.followPosition(0.0);
+            if (!clockRanBeforeCountIn)
+                clock.setPlaying(false);
+        }
+    }
+
+    if (length <= 0)
+    {
+        loopBeats.store(0);
+        loopBeatsChosen = false;
+        tempoLoopLength = 0;
+        if (!gridRecording)
+            gridLoop.store(false);
+        tempoLocked.store(gridRecording);
+        return;
+    }
+
+    if (requested == 0)
+    {
+        loopBeatsChosen = false;
+        tempoLoopLength = 0;
+    }
+    else if (isDrivableLength(requested, length))
+    {
+        loopBeats.store(requested);
+        loopBeatsChosen = true;
+    }
+
+    if (length != tempoLoopLength
+        && (!loopBeatsChosen || !isDrivableLength(loopBeats.load(), length)))
+    {
+        loopBeats.store(guessLoopBeats(length));
+        loopBeatsChosen = false;
+    }
+    tempoLoopLength = length;
+
+    const int beats = loopBeats.load();
+    tempoLocked.store(beats > 0);
+    if (beats <= 0)
+        return;
+
+    clock.followBpm(60.0 * beats * currentSampleRate / length);
+    if (mode == TransportMode::Playing && clock.isRunning() && !seamAuditionEnabled.load())
+        clock.followPosition(loopStartPpq + beats * ((double) loopsPlayed
+                                                     + (double) masterTimelinePosition.load() / length));
+}
+
+// One bar of clicks. The recording then starts at beat 0, together with the plugins that
+// follow the clock, so that their patterns match again each time the loop is restarted.
+void LooperTabComponent::startCountIn()
+{
+    clockRanBeforeCountIn = engine->clock.isRunning();
+    engine->clock.startCountIn();
+    transportMode.store(static_cast<int>(TransportMode::CountIn));
+}
+
+// The nearest whole number of bars, at least one.
+int LooperTabComponent::getGridLength(int recordedSamples) const
+{
+    return juce::roundToInt(juce::jmax(1.0, std::round(recordedSamples / gridBarSamples)) * gridBarSamples);
+}
+
+// Pressed slightly late: the loop starts at once, as if pressed on time.
+// Pressed early: the recording goes on until the bar line.
+void LooperTabComponent::finishOnGrid()
+{
+    const int recorded = tracks[0].recordPosition;
+    const int length = getGridLength(recorded);
+    if (recorded >= length)
+        completeGridLoop(length, recorded - length);
+    else
+    {
+        gridTargetSamples = length;
+        gridFinishPressed = true;
+    }
+}
+
+void LooperTabComponent::completeGridLoop(int lengthSamples, int playPosition)
+{
+    gridClosedByItself = false;
+    auto& track = tracks[0];
+    track.recordPosition = lengthSamples;
+    finalizeRecordingTrack(0);
+    // Played along with the clock, so it arrives late, like a layer.
+    track.latencyOffset.store(roundTripLatency.load() % juce::jmax(1, lengthSamples));
+
+    const int beats = juce::roundToInt(lengthSamples / gridBarSamples) * TempoClock::beatsPerBar;
+    loopBeats.store(beats);
+    loopBeatsChosen = true;
+    tempoLoopLength = lengthSamples;
+    restartLoopPhase(beats);    // the clock goes on without a jump
+
+    transportMode.store(static_cast<int>(TransportMode::Playing));
+    masterTimelinePosition.store(playPosition);
+}
+
+void LooperTabComponent::refreshTempoControls()
+{
+    const auto mode = static_cast<TransportMode>(transportMode.load());
+    tempoModeBox.setEnabled(masterLoopLengthSamples.load() <= 0 && mode == TransportMode::Stopped);
+
+    const int beats = loopBeats.load();
+    const bool hasLoop = masterLoopLengthSamples.load() > 0;
+    const bool showBars = gridMode.load() && !(hasLoop && !gridLoop.load());
+    gridBarsBox.setVisible(showBars);
+    gridBarsBox.setEnabled(tempoModeBox.isEnabled());
+    loopBeatsBox.setVisible(!showBars);
+    loopBeatsBox.setEnabled(hasLoop && !gridLoop.load());
+    if (loopBeatsBox.isPopupActive())
+        return;
+    if (beats <= 0)
+        loopBeatsBox.setSelectedId(0, juce::dontSendNotification);
+    else if (loopBeatsBox.indexOfItemId(beats) >= 0)
+        loopBeatsBox.setSelectedId(beats, juce::dontSendNotification);
+    else
+        loopBeatsBox.setText(juce::String(beats) + " beats", juce::dontSendNotification);
+}
+
+//==============================================================================
 
 void LooperTabComponent::refreshLaneUi()
 {

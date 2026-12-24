@@ -17,6 +17,7 @@ public:
     void process(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override;
     void releaseResources() override;
     void processWithMidi(juce::AudioBuffer<float>& buffer, int numSamples, const juce::MidiBuffer& midi) override;
+    void setPlayHead(juce::AudioPlayHead* newPlayHead) override;
     void releaseNotes() override { flushNotes = true; }
     void reset() override { flushNotes = true; }
     void applyMidiValue(const juce::String& key, float value) override;
@@ -52,6 +53,7 @@ private:
     std::unique_ptr<juce::AudioPluginInstance> pluginInstance;
     std::unique_ptr<juce::DocumentWindow> editorWindow;
     juce::String loadError;
+    juce::AudioPlayHead* playHead = nullptr;
 
     juce::AudioBuffer<float> pluginBuffer;
     juce::MidiBuffer midiBuffer;

@@ -146,6 +146,7 @@
     <ClCompile Include="..\..\Source\Effects\Overdrive.cpp" />
     <ClCompile Include="..\..\Source\Effects\PitchEffect.cpp" />
     <ClCompile Include="..\..\Source\Effects\ReverbEffect.cpp" />
+    <ClCompile Include="..\..\Source\TempoBar.cpp"/>
     <ClCompile Include="..\..\Source\TunerView.cpp" />
     <ClCompile Include="..\..\JuceLibraryCode\BinaryData.cpp" />
     <ClCompile Include="..\..\Source\Effects\AmpEffect.cpp" />
@@ -3016,6 +3017,8 @@
     <ClInclude Include="..\..\Source\Effects\Overdrive.h" />
     <ClInclude Include="..\..\Source\Effects\PitchEffect.h" />
     <ClInclude Include="..\..\Source\Effects\ReverbEffect.h" />
+    <ClInclude Include="..\..\Source\TempoClock.h"/>
+    <ClInclude Include="..\..\Source\TempoBar.h"/>
     <ClInclude Include="..\..\Source\TunerView.h" />
     <ClInclude Include="..\..\Source\Effects\AmpEffect.h" />
     <ClInclude Include="..\..\Source\Effects\EqEffect.h" />

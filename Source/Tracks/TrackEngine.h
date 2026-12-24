@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "../Effects/EffectBase.h"
 #include "../VST/VSTPluginManager.h"
+#include "../TempoClock.h"
 #include <array>
 #include <functional>
 
@@ -65,6 +66,9 @@ public:
     void process(const juce::AudioSourceChannelInfo& info);
     void releaseResources();
 
+    TempoClock clock;       // before the tracks: their plugins point to it
+
+    std::function<void()> looperBeginCallback;      // before the tracks are processed
     std::function<void(juce::AudioBuffer<float>&, int)> looperCallback;
     std::function<void(const juce::AudioBuffer<float>&, int)> tunerCallback;
 
