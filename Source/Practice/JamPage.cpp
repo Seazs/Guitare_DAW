@@ -36,7 +36,6 @@ JamPage::JamPage(TempoClock& c, BackingBand& b) : clock(c), band(b)
         if (!isTempoLocked || !isTempoLocked())
             clock.setBpm(examples[index].bpm);
         readGrid();
-        songBox.setSelectedId(0, juce::dontSendNotification);
     };
 
     gridEditor.setFont(UiStyle::makeFont(16.0f));
@@ -147,6 +146,13 @@ void JamPage::setNaming(Theory::Naming newNaming)
 
 void JamPage::readGrid()
 {
+    // The box names the example in the text field, until the text is changed.
+    int example = 0;
+    for (int i = 0; i < (int) std::size(examples); ++i)
+        if (gridEditor.getText().trim() == examples[i].grid)
+            example = i + 1;
+    songBox.setSelectedId(example, juce::dontSendNotification);
+
     auto parsed = Theory::parseGrid(gridEditor.getText().toStdString());
     error = text(parsed.error);
     updateEditorColours();
