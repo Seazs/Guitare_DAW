@@ -1,6 +1,7 @@
 #include "MainComponent.h"
 #include "UiStyle.h"
 #include "Looper/LooperTab.h"
+#include "StylePage.h"
 #include <array>
 #include <cmath>
 
@@ -33,49 +34,35 @@ namespace
 class SettingsWorkspace : public juce::Component
 {
 public:
-    explicit SettingsWorkspace(juce::AudioDeviceManager& deviceManager)
+    SettingsWorkspace(juce::AudioDeviceManager& deviceManager, const juce::File& themesFile) : stylePage(themesFile)
     {
         selector = std::make_unique<juce::AudioDeviceSelectorComponent>(
             deviceManager, 1, maxInputs, 1, 2, false, false, false, false);
         selector->setItemHeight(28);
         addAndMakeVisible(selector.get());
+        addChildComponent(stylePage);
 
         UiStyle::setupTitle(titleLabel, "Settings");
         addAndMakeVisible(titleLabel);
-        hintLabel.setText("Style and audio device", juce::dontSendNotification);
-        hintLabel.setFont(UiStyle::makeFont(12.0f));
-        UiStyle::setThemeColour(hintLabel, juce::Label::textColourId, UiStyle::textDim);
-        addAndMakeVisible(hintLabel);
 
-        styleLabel.setText("Style", juce::dontSendNotification);
-        styleLabel.setFont(UiStyle::makeFont(15.0f, true));
-        UiStyle::setThemeColour(styleLabel, juce::Label::textColourId, UiStyle::textBright);
-        addAndMakeVisible(styleLabel);
-
-        for (const auto& name : UiStyle::getThemeNames())
+        for (auto* button : { &audioButton, &styleButton })
         {
-            auto* button = themeButtons.add(new juce::TextButton(name));
-            const int index = themeButtons.size() - 1;
             button->setClickingTogglesState(true);
             button->setRadioGroupId(1002);
-            button->onClick = [this, index] { if (onThemeChosen) onThemeChosen(index); };
+            button->setWantsKeyboardFocus(false);
+            button->onClick = [this] { showPage(); };
             addAndMakeVisible(button);
         }
+        audioButton.setToggleState(true, juce::dontSendNotification);
     }
 
-    std::function<void(int)> onThemeChosen;
-
-    void showTheme(int index)
-    {
-        for (int i = 0; i < themeButtons.size(); ++i)
-            themeButtons[i]->setToggleState(i == index, juce::dontSendNotification);
-    }
+    StylePage stylePage;
 
     void paint(juce::Graphics& g) override
     {
         g.fillAll(UiStyle::background);
-        UiStyle::drawCard(g, styleArea);
-        UiStyle::drawCard(g, cardArea);
+        if (!stylePage.isVisible())
+            UiStyle::drawCard(g, cardArea);
     }
 
     void resized() override
@@ -83,31 +70,36 @@ public:
         auto area = getLocalBounds().reduced(8, 4);
         auto header = area.removeFromTop(42);
         titleLabel.setBounds(header.removeFromLeft(110));
-        hintLabel.setBounds(header);
+        styleButton.setBounds(header.removeFromRight(100).reduced(0, 6));
+        header.removeFromRight(6);
+        audioButton.setBounds(header.removeFromRight(100).reduced(0, 6));
         area.removeFromTop(4);
-        styleArea = area.removeFromTop(58);
-        area.removeFromTop(10);
-        auto styles = styleArea.reduced(16, 14);
-        styleLabel.setBounds(styles.removeFromLeft(70));
-        const int buttonWidth = juce::jmin(120, styles.getWidth() / juce::jmax(1, themeButtons.size()));
-        for (auto* button : themeButtons)
-            button->setBounds(styles.removeFromLeft(buttonWidth).withTrimmedRight(8));
 
         cardArea = area;
+        stylePage.setBounds(area);
         area = area.reduced(16, 14);
         const int width = juce::jmin(760, area.getWidth());
         selector->setBounds(area.withSizeKeepingCentre(width, area.getHeight()));
     }
 
 private:
+    void showPage()
+    {
+        stylePage.setVisible(styleButton.getToggleState());
+        selector->setVisible(!stylePage.isVisible());
+        repaint();
+    }
+
     std::unique_ptr<juce::AudioDeviceSelectorComponent> selector;
-    juce::Label titleLabel, hintLabel, styleLabel;
-    juce::OwnedArray<juce::TextButton> themeButtons;
-    juce::Rectangle<int> cardArea, styleArea;
+    juce::Label titleLabel;
+    juce::TextButton audioButton { "Audio" }, styleButton { "Style" };
+    juce::Rectangle<int> cardArea;
 };
 
 MainComponent::MainComponent()
 {
+    const auto themesFile = getDataDirectory().getChildFile("themes.xml");
+    UiStyle::loadOwnThemes(themesFile);
     UiStyle::selectTheme(0);
     UiStyle::setupLookAndFeel(appLookAndFeel);
     juce::LookAndFeel::setDefaultLookAndFeel(&appLookAndFeel);
@@ -179,9 +171,8 @@ MainComponent::MainComponent()
     configureNavigationButton(settingsButton, 0);
 
     // Audio settings tab
-    auto settings = std::make_unique<SettingsWorkspace>(deviceManager);
-    settings->showTheme(UiStyle::currentTheme);
-    settings->onThemeChosen = [this](int index) { applyTheme(index); };
+    auto settings = std::make_unique<SettingsWorkspace>(deviceManager, themesFile);
+    settings->stylePage.onThemeChosen = [this](int index) { applyTheme(index); };
     audioSettingsComponent = std::move(settings);
 
     tabs.addTab("Settings", UiStyle::background, audioSettingsComponent.get(), false);
@@ -257,7 +248,7 @@ void MainComponent::applyTheme(int index)
 {
     UiStyle::selectTheme(index);
     UiStyle::setupLookAndFeel(appLookAndFeel);
-    static_cast<SettingsWorkspace*>(audioSettingsComponent.get())->showTheme(UiStyle::currentTheme);
+    static_cast<SettingsWorkspace*>(audioSettingsComponent.get())->stylePage.refresh();
 
     // The pages that are not shown have no parent, so they are refreshed one by one.
     for (auto* component : std::initializer_list<juce::Component*> { this, audioSettingsComponent.get(),
@@ -327,7 +318,7 @@ void MainComponent::loadPersistedState()
     }
 
     if (persistedStateXml != nullptr)
-        applyTheme(UiStyle::getThemeNames().indexOf(persistedStateXml->getStringAttribute("theme")));
+        applyTheme(UiStyle::findTheme(persistedStateXml->getStringAttribute("theme")));
 
     restoreTracks();
     restoreLooperState();
@@ -336,7 +327,7 @@ void MainComponent::loadPersistedState()
 void MainComponent::savePersistedState() const
 {
     auto root = std::make_unique<juce::XmlElement>("GUITARFX_STATE");
-    root->setAttribute("theme", UiStyle::getThemeNames()[UiStyle::currentTheme]);
+    root->setAttribute("theme", UiStyle::themes()[(size_t) UiStyle::currentTheme].name);
 
     auto audioWrapper = std::make_unique<juce::XmlElement>("AUDIO_DEVICE_STATE");
     if (auto audioState = deviceManager.createStateXml())

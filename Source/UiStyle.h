@@ -1,6 +1,10 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <vector>
 
 // Colours, fonts and shapes shared by every page.
 // The colours change with the chosen theme, so read them when painting. To give one
@@ -8,56 +12,238 @@
 // Message thread only.
 namespace UiStyle
 {
-    struct ThemeColour { juce::Colour& colour; juce::uint32 values[5]; };
-
-    inline const juce::StringArray& getThemeNames()
-    {
-        static const juce::StringArray names { "Dark", "Light", "Black", "Vintage", "Neon" };
-        return names;
-    }
-
     inline juce::Colour background, sidebar, headerFill, card, cardLight, cardOff, cardSelected, cardRecording,
                         inset, listFill, cardOutline, outline, controlFill, controlOutline, lampOff,
                         textBright, textNormal, textDim, accent, accentText, primaryButton,
                         good, warn, bad;
-    inline juce::Colour onAccent { 0xffffffff };
+    inline juce::Colour onAccent { 0xffffffff };    // Text on the accent colour: worked out from it
+
+    // What a theme defines, in the order of roles()
+    enum class Role
+    {
+        background, sidebar, headerFill, card, cardLight, cardOff, cardSelected, cardRecording,
+        inset, listFill, cardOutline, outline, controlFill, controlOutline, lampOff, textBright,
+        textNormal, textDim, accent, accentText, primaryButton, good, warn, bad,
+        count
+    };
+    constexpr int numRoles = (int) Role::count;
+
+    struct RoleInfo { juce::Colour& colour; const char* key; const char* label; };
+
+    inline const std::array<RoleInfo, (size_t) numRoles>& roles()
+    {
+        static const std::array<RoleInfo, (size_t) numRoles> all
+        { {
+            { background, "background", "Background" },
+            { sidebar, "sidebar", "Side bar" },
+            { headerFill, "headerFill", "Header" },
+            { card, "card", "Panels" },
+            { cardLight, "cardLight", "Raised panels" },
+            { cardOff, "cardOff", "Panels switched off" },
+            { cardSelected, "cardSelected", "Selected panel" },
+            { cardRecording, "cardRecording", "Recording panel" },
+            { inset, "inset", "Hollows, meters, neck" },
+            { listFill, "listFill", "Lists, text fields" },
+            { cardOutline, "cardOutline", "Panel edges" },
+            { outline, "outline", "Strong edges" },
+            { controlFill, "controlFill", "Buttons" },
+            { controlOutline, "controlOutline", "Button edges" },
+            { lampOff, "lampOff", "Lamps off, strings" },
+            { textBright, "textBright", "Text, bright" },
+            { textNormal, "textNormal", "Text, normal" },
+            { textDim, "textDim", "Text, dim" },
+            { accent, "accent", "Accent" },
+            { accentText, "accentText", "Accent on text" },
+            { primaryButton, "primaryButton", "Main buttons" },
+            { good, "good", "Good, in tune" },
+            { warn, "warn", "Warning, beat" },
+            { bad, "bad", "Error, clipping" },
+        } };
+        return all;
+    }
+
+    struct Theme
+    {
+        juce::String name;
+        bool isOwn = false;         // Made by the user
+        std::array<juce::uint32, (size_t) numRoles> values {};
+
+        juce::Colour operator[](Role role) const { return juce::Colour(values[(size_t) role]); }
+        void set(Role role, juce::Colour colour) { values[(size_t) role] = colour.getARGB(); }
+    };
+
+    // How easily one colour is read on another, from 1 to 21. Text needs 4.5.
+    inline float contrast(juce::Colour a, juce::Colour b)
+    {
+        const auto luminance = [](juce::Colour c)
+        {
+            const auto linear = [](float v) { return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); };
+            return 0.2126f * linear(c.getFloatRed()) + 0.7152f * linear(c.getFloatGreen()) + 0.0722f * linear(c.getFloatBlue());
+        };
+        const float la = luminance(a), lb = luminance(b);
+        return (juce::jmax(la, lb) + 0.05f) / (juce::jmin(la, lb) + 0.05f);
+    }
+
+    // Works out the shades that come from the background, panel, text and accent colours.
+    // "changed" limits it to the shades made from that colour; Role::count means all of them.
+    inline void deriveShades(Theme& theme, Role changed = Role::count)
+    {
+        const auto back = theme[Role::background], panel = theme[Role::card], text = theme[Role::textBright], accentColour = theme[Role::accent];
+        const bool dark = back.getPerceivedBrightness() < 0.5f;
+        const auto shade = [&](Role role, Role from, juce::Colour a, Role to, juce::Colour b, float amount)
+        {
+            if (changed == Role::count || changed == from || changed == to)
+                theme.set(role, a.interpolatedWith(b, amount));
+        };
+        constexpr auto B = Role::background, P = Role::card, T = Role::textBright, A = Role::accent;
+
+        shade(Role::sidebar, B, back, P, panel, 0.4f);
+        shade(Role::cardOff, B, back, P, panel, 0.55f);
+        shade(Role::listFill, B, back, P, panel, 0.45f);
+        shade(Role::inset, B, back, B, dark ? juce::Colours::black : text, dark ? 0.3f : 0.08f);
+        shade(Role::headerFill, P, panel, T, text, 0.03f);
+        shade(Role::cardLight, P, panel, T, text, 0.10f);
+        shade(Role::controlFill, P, panel, T, text, 0.06f);
+        shade(Role::cardOutline, P, panel, T, text, 0.17f);
+        shade(Role::outline, P, panel, T, text, 0.25f);
+        shade(Role::controlOutline, P, panel, T, text, 0.32f);
+        shade(Role::lampOff, P, panel, T, text, 0.40f);
+        shade(Role::textNormal, T, text, P, panel, 0.18f);
+        shade(Role::textDim, T, text, P, panel, 0.36f);
+        shade(Role::cardSelected, P, panel, A, accentColour, 0.12f);
+        shade(Role::cardRecording, P, panel, P, theme[Role::bad], 0.16f);
+        shade(Role::accentText, A, accentColour, A, dark ? juce::Colours::white : juce::Colours::black, dark ? 0.4f : 0.2f);
+        shade(Role::primaryButton, A, accentColour, A, juce::Colours::black, 0.08f);
+    }
+
+    inline void changeMainColour(Theme& theme, Role role, juce::Colour colour)
+    {
+        theme.set(role, colour);
+        deriveShades(theme, role);
+    }
+
+    // The themes of the app, then those of the user. Message thread only.
+    inline std::vector<Theme>& themes()
+    {
+        static std::vector<Theme> all = []
+        {
+            std::vector<Theme> list;
+            // In the order of roles()
+            list.push_back({ "Dark", false, { 0xff11151b, 0xff181d25, 0xff202735, 0xff202733, 0xff2b3543, 0xff1b222c, 0xff263040, 0xff33252d,
+                0xff0f1319, 0xff171c24, 0xff354252, 0xff3c4858, 0xff252d38, 0xff4a586b, 0xff566273, 0xffedf3fa,
+                0xffc5cfdb, 0xff8e9aaa, 0xff3b82f6, 0xff7fb2ff, 0xff2f6fd0, 0xff65d89b, 0xffe8a33d, 0xffe0565b } });
+            list.push_back({ "Light", false, { 0xffeef1f5, 0xffe3e8ee, 0xfffafbfd, 0xffffffff, 0xffe6ebf2, 0xfff4f6f9, 0xfff0f6ff, 0xfffde8e9,
+                0xffdde3ea, 0xfff7f9fb, 0xffcfd7e1, 0xffbac5d2, 0xffe9edf3, 0xffa9b6c6, 0xff98a5b5, 0xff17202b,
+                0xff364352, 0xff5c6977, 0xff2563eb, 0xff1d55c9, 0xff2563eb, 0xff16914f, 0xffb86a00, 0xffcf3038 } });
+            list.push_back({ "Black", false, { 0xff000000, 0xff080808, 0xff121212, 0xff101010, 0xff222222, 0xff0a0a0a, 0xff1a1a1a, 0xff2a0f12,
+                0xff000000, 0xff080808, 0xff333333, 0xff3d3d3d, 0xff1a1a1a, 0xff4a4a4a, 0xff5a5a5a, 0xffffffff,
+                0xffd0d0d0, 0xff9a9a9a, 0xff7c5cff, 0xffa793ff, 0xff6545e8, 0xff5fe39c, 0xffffb13d, 0xffff5c63 } });
+            list.push_back({ "Vintage", false, { 0xff1f1611, 0xff291d16, 0xff3a281c, 0xff33251b, 0xff4a3628, 0xff2a1e16, 0xff3e2d21, 0xff4a231a,
+                0xff17100c, 0xff241a13, 0xff5a4331, 0xff6b503a, 0xff423023, 0xff7a5c43, 0xff85674d, 0xfffbeedb,
+                0xffe4d0b5, 0xffb89d80, 0xffb85f1f, 0xfff0a95a, 0xffb85f1f, 0xffa5c663, 0xfff0a53d, 0xffe8604c } });
+            list.push_back({ "Neon", false, { 0xff140b24, 0xff1a0f2e, 0xff2a1748, 0xff24153d, 0xff37205c, 0xff1d1133, 0xff2e1b4e, 0xff451339,
+                0xff0e071a, 0xff180e2a, 0xff4b2e78, 0xff5c3a90, 0xff2f1b50, 0xff6b46a5, 0xff7553a8, 0xfff8f0ff,
+                0xffd8c6f2, 0xffa58cc9, 0xffd0258f, 0xff45e0ff, 0xffd0258f, 0xff3df0b4, 0xffffc247, 0xffff4d6d } });
+
+            const auto add = [&list](const char* name, juce::uint32 back, juce::uint32 panel, juce::uint32 text, juce::uint32 accentColour,
+                                     juce::uint32 goodColour, juce::uint32 warnColour, juce::uint32 badColour)
+            {
+                Theme theme;
+                theme.name = name;
+                const std::pair<Role, juce::uint32> given[] = { { Role::background, back }, { Role::card, panel }, { Role::textBright, text },
+                    { Role::accent, accentColour }, { Role::good, goodColour }, { Role::warn, warnColour }, { Role::bad, badColour } };
+                for (const auto& [role, value] : given)
+                    theme.set(role, juce::Colour(value));
+                deriveShades(theme);
+                list.push_back(theme);
+            };
+            //              Background  Panels      Text        Accent      Good        Warning     Error
+            add("Ocean",    0xff0a1a26, 0xff12303f, 0xffe8f7fb, 0xff12839a, 0xff5fe0a8, 0xffffc05a, 0xffff6b6b);
+            add("Forest",   0xff111914, 0xff1f2d23, 0xffeef6ea, 0xff3f8a4a, 0xff9be36a, 0xfff0b445, 0xffec6a5c);
+            add("Arctic",   0xff262c37, 0xff353d4c, 0xfff0f4f9, 0xff4a7fa8, 0xffa9d18e, 0xffebcb8b, 0xffef7f88);
+            add("Sunset",   0xff21121b, 0xff3a1f2c, 0xffffefe5, 0xffcf4f2a, 0xff8fdc8a, 0xffffb648, 0xffff6480);
+            add("Crimson",  0xff130b0c, 0xff261517, 0xfffaeeee, 0xffc02a3b, 0xff6fd796, 0xffffb14a, 0xffff6f61);
+            add("Steel",    0xff1a1b1d, 0xff2b2d30, 0xfff4f2ec, 0xffe09a2b, 0xff7fd58c, 0xffffd24d, 0xffff6b5e);
+            add("Paper",    0xfff1e9da, 0xfffffaf0, 0xff2d2318, 0xffa04f1a, 0xff3f7d2c, 0xff9a5b00, 0xffb8302a);
+            add("Mint",     0xffe2f0ea, 0xffffffff, 0xff12302a, 0xff0f7a63, 0xff1a8048, 0xffa35f00, 0xffc4303c);
+            return list;
+        }();
+        return all;
+    }
+
     inline int currentTheme = -1;
+
+    inline int findTheme(const juce::String& name)
+    {
+        for (size_t i = 0; i < themes().size(); ++i)
+            if (themes()[i].name == name)
+                return (int) i;
+        return 0;
+    }
 
     inline void selectTheme(int index)
     {
-        // One column per theme, in the order of getThemeNames()
-        const ThemeColour table[] =
-        {
-            //                Dark         Light        Black        Vintage      Neon
-            { background,     { 0xff11151b, 0xffeef1f5, 0xff000000, 0xff1f1611, 0xff140b24 } },
-            { sidebar,        { 0xff181d25, 0xffe3e8ee, 0xff080808, 0xff291d16, 0xff1a0f2e } },
-            { headerFill,         { 0xff202735, 0xfffafbfd, 0xff121212, 0xff3a281c, 0xff2a1748 } },
-            { card,           { 0xff202733, 0xffffffff, 0xff101010, 0xff33251b, 0xff24153d } },
-            { cardLight,      { 0xff2b3543, 0xffe6ebf2, 0xff222222, 0xff4a3628, 0xff37205c } },
-            { cardOff,        { 0xff1b222c, 0xfff4f6f9, 0xff0a0a0a, 0xff2a1e16, 0xff1d1133 } },
-            { cardSelected,   { 0xff263040, 0xfff0f6ff, 0xff1a1a1a, 0xff3e2d21, 0xff2e1b4e } },
-            { cardRecording,  { 0xff33252d, 0xfffde8e9, 0xff2a0f12, 0xff4a231a, 0xff451339 } },
-            { inset,          { 0xff0f1319, 0xffdde3ea, 0xff000000, 0xff17100c, 0xff0e071a } },
-            { listFill,           { 0xff171c24, 0xfff7f9fb, 0xff080808, 0xff241a13, 0xff180e2a } },
-            { cardOutline,    { 0xff354252, 0xffcfd7e1, 0xff333333, 0xff5a4331, 0xff4b2e78 } },
-            { outline,        { 0xff3c4858, 0xffbac5d2, 0xff3d3d3d, 0xff6b503a, 0xff5c3a90 } },
-            { controlFill,        { 0xff252d38, 0xffe9edf3, 0xff1a1a1a, 0xff423023, 0xff2f1b50 } },
-            { controlOutline, { 0xff4a586b, 0xffa9b6c6, 0xff4a4a4a, 0xff7a5c43, 0xff6b46a5 } },
-            { lampOff,        { 0xff566273, 0xff98a5b5, 0xff5a5a5a, 0xff85674d, 0xff7553a8 } },
-            { textBright,     { 0xffedf3fa, 0xff17202b, 0xffffffff, 0xfffbeedb, 0xfff8f0ff } },
-            { textNormal,     { 0xffc5cfdb, 0xff364352, 0xffd0d0d0, 0xffe4d0b5, 0xffd8c6f2 } },
-            { textDim,        { 0xff8e9aaa, 0xff5c6977, 0xff9a9a9a, 0xffb89d80, 0xffa58cc9 } },
-            { accent,         { 0xff3b82f6, 0xff2563eb, 0xff7c5cff, 0xffb85f1f, 0xffd0258f } },
-            { accentText,     { 0xff7fb2ff, 0xff1d55c9, 0xffa793ff, 0xfff0a95a, 0xff45e0ff } },
-            { primaryButton,  { 0xff2f6fd0, 0xff2563eb, 0xff6545e8, 0xffb85f1f, 0xffd0258f } },
-            { good,           { 0xff65d89b, 0xff16914f, 0xff5fe39c, 0xffa5c663, 0xff3df0b4 } },
-            { warn,           { 0xffe8a33d, 0xffb86a00, 0xffffb13d, 0xfff0a53d, 0xffffc247 } },
-            { bad,            { 0xffe0565b, 0xffcf3038, 0xffff5c63, 0xffe8604c, 0xffff4d6d } },
-        };
+        currentTheme = juce::jlimit(0, (int) themes().size() - 1, index);
+        const auto& theme = themes()[(size_t) currentTheme];
+        for (int i = 0; i < numRoles; ++i)
+            roles()[(size_t) i].colour = theme[(Role) i];
+        const juce::Colour darkText(0xff101418);
+        onAccent = contrast(juce::Colours::white, accent) >= 2.6f ? juce::Colours::white : darkText;
+    }
 
-        currentTheme = juce::jlimit(0, getThemeNames().size() - 1, index);
-        for (auto& entry : table)
-            entry.colour = juce::Colour(entry.values[currentTheme]);
+    inline juce::String freeThemeName(const juce::String& wanted)
+    {
+        const auto taken = [](const juce::String& name)
+        {
+            return std::any_of(themes().begin(), themes().end(), [&](const Theme& t) { return t.name.equalsIgnoreCase(name); });
+        };
+        auto name = wanted;
+        for (int i = 2; taken(name); ++i)
+            name = wanted + " " + juce::String(i);
+        return name;
+    }
+
+    // Call once, before a theme is chosen.
+    inline void loadOwnThemes(const juce::File& file)
+    {
+        if (!file.existsAsFile())
+            return;
+        const auto xml = juce::XmlDocument::parse(file);
+        if (xml == nullptr || !xml->hasTagName("THEMES"))
+        {
+            file.copyFileTo(file.getSiblingFile("themes-unreadable.xml"));
+            return;
+        }
+        for (auto* entry : xml->getChildWithTagNameIterator("THEME"))
+        {
+            Theme theme = themes().front();     // For any colour that is missing
+            theme.isOwn = true;
+            theme.name = freeThemeName(entry->getStringAttribute("name", "My theme"));
+            for (int i = 0; i < numRoles; ++i)
+            {
+                const auto text = entry->getStringAttribute(roles()[(size_t) i].key).trim();
+                if (text.length() == 6 && text.containsOnly("0123456789abcdefABCDEF"))
+                    theme.values[(size_t) i] = 0xff000000u | (juce::uint32) text.getHexValue32();
+            }
+            themes().push_back(theme);
+        }
+    }
+
+    inline void saveOwnThemes(const juce::File& file)
+    {
+        juce::XmlElement xml("THEMES");
+        for (const auto& theme : themes())
+        {
+            if (!theme.isOwn)
+                continue;
+            auto* entry = xml.createNewChildElement("THEME");
+            entry->setAttribute("name", theme.name);
+            for (int i = 0; i < numRoles; ++i)
+                entry->setAttribute(roles()[(size_t) i].key, juce::String::toHexString((int) (theme.values[(size_t) i] & 0xffffff)).paddedLeft('0', 6));
+        }
+        file.getParentDirectory().createDirectory();
+        if (!xml.writeTo(file))
+            juce::Logger::writeToLog("Failed to write " + file.getFullPathName());
     }
 
     inline const juce::Identifier& themeProperty()
@@ -172,6 +358,38 @@ namespace UiStyle
         label.setFont(makeFont(22.0f, true));
         setThemeColour(label, juce::Label::textColourId, textBright);
     }
+
+    // A text field that takes the keyboard only when clicked: opening a page must leave the
+    // space bar to the looper.
+    struct ClickToTypeEditor : juce::TextEditor
+    {
+        ClickToTypeEditor() { setWantsKeyboardFocus(false); }
+        void mouseDown(const juce::MouseEvent& e) override
+        {
+            setWantsKeyboardFocus(true);
+            grabKeyboardFocus();
+            juce::TextEditor::mouseDown(e);
+        }
+        void focusLost(FocusChangeType cause) override
+        {
+            juce::TextEditor::focusLost(cause);
+            setWantsKeyboardFocus(false);
+        }
+    };
+
+    // The keys of the app (space, digits...) work again once the text field is left.
+    inline void giveKeyboardBack(juce::TextEditor& editor)
+    {
+        if (!editor.hasKeyboardFocus(true))
+            return;
+        for (auto* parent = editor.getParentComponent(); parent != nullptr; parent = parent->getParentComponent())
+            if (parent->getWantsKeyboardFocus())
+            {
+                parent->grabKeyboardFocus();
+                return;
+            }
+    }
+
     // Drawing shared by the whole app: the look of a pedal or amp panel.
     // Flat controls, knobs with a pointer, faders with a cap, square lamps for switches.
     class GuitarLookAndFeel : public juce::LookAndFeel_V4

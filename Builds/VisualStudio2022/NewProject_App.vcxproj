@@ -147,6 +147,7 @@
     <ClCompile Include="..\..\Source\Effects\PitchEffect.cpp" />
     <ClCompile Include="..\..\Source\Effects\ReverbEffect.cpp" />
     <ClCompile Include="..\..\Source\TempoBar.cpp"/>
+    <ClCompile Include="..\..\Source\StylePage.cpp"/>
     <ClCompile Include="..\..\Source\TunerView.cpp" />
     <ClCompile Include="..\..\Source\Practice\JamPage.cpp"/>
     <ClCompile Include="..\..\Source\Practice\FretboardView.cpp"/>
@@ -3022,6 +3023,7 @@
     <ClInclude Include="..\..\Source\Effects\ReverbEffect.h" />
     <ClInclude Include="..\..\Source\TempoClock.h"/>
     <ClInclude Include="..\..\Source\TempoBar.h"/>
+    <ClInclude Include="..\..\Source\StylePage.h"/>
     <ClInclude Include="..\..\Source\TunerView.h" />
     <ClInclude Include="..\..\Source\Practice\JamPage.h"/>
     <ClInclude Include="..\..\Source\Practice\BackingBand.h"/>

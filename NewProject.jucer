@@ -9,6 +9,8 @@
       <FILE id="QEtSMX" name="MainComponent.cpp" compile="1" resource="0"
             file="Source/MainComponent.cpp"/>
       <FILE id="UiSty1" name="UiStyle.h" compile="0" resource="0" file="Source/UiStyle.h"/>
+      <FILE id="StylP1" name="StylePage.cpp" compile="1" resource="0" file="Source/StylePage.cpp"/>
+      <FILE id="StylP2" name="StylePage.h" compile="0" resource="0" file="Source/StylePage.h"/>
       <FILE id="Tempo1" name="TempoClock.h" compile="0" resource="0" file="Source/TempoClock.h"/>
       <FILE id="Tempo2" name="TempoBar.h" compile="0" resource="0" file="Source/TempoBar.h"/>
       <FILE id="Tempo3" name="TempoBar.cpp" compile="1" resource="0" file="Source/TempoBar.cpp"/>

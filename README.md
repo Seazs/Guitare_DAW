@@ -100,6 +100,14 @@ The Looper tab supports up to ten lanes:
 
 Loop sets contain a `state.xml` metadata file and one 32-bit floating-point WAV file per populated lane. The automatic recovery copy is stored in an `Autosave` folder inside the selected song library. It is written to a temporary folder first and then swapped in, so a valid copy always exists. **Clear all** does not touch it: the last copy stays until something new is recorded.
 
+### Style
+
+**Settings > Style** changes the colours of the whole app.
+
+- Thirteen themes come with the app.
+- **New theme from this one** copies the chosen theme, so that you can change it. The four main colours (background, panels, text, accent) also adjust the shades made from them. Below, each of the 24 colours can be changed alone.
+- Changes are seen at once and saved in `themes.xml`, next to the application settings.
+
 The application saves audio-device settings, tracks (effects and their settings), and looper lane settings in a JUCE XML state file under the user application-data directory. It is saved every minute and when the app closes.
 
 ### Practice

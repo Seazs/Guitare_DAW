@@ -3624,6 +3624,9 @@
     <ClCompile Include="..\..\Source\Practice\PracticeTab.cpp">
       <Filter>NewProject\Source\Practice</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Source\StylePage.cpp">
+      <Filter>NewProject\Source</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Source\TunerView.cpp">
       <Filter>NewProject\Source</Filter>
     </ClCompile>
@@ -7858,6 +7861,9 @@
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\PracticeTab.h">
       <Filter>NewProject\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\StylePage.h">
+      <Filter>NewProject\Source</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\TunerView.h">
       <Filter>NewProject\Source</Filter>

@@ -42,7 +42,7 @@ JamPage::JamPage(TempoClock& c, BackingBand& b) : clock(c), band(b)
     gridEditor.setIndents(8, 6);
     gridEditor.setTooltip("One chord per bar: Am F C G. For several chords in a bar, use bar lines: Am | F G | C. % repeats the last chord.");
     gridEditor.onTextChange = [this] { readGrid(); };
-    gridEditor.onReturnKey = gridEditor.onEscapeKey = [this] { leaveEditor(); };
+    gridEditor.onReturnKey = gridEditor.onEscapeKey = [this] { UiStyle::giveKeyboardBack(gridEditor); };
     addAndMakeVisible(gridEditor);
 
     for (const char* name : { "Rock", "Ballad", "Shuffle", "Bossa" })
@@ -234,22 +234,9 @@ void JamPage::setPlayedMidi(int midi)
     repaint(infoArea);
 }
 
-// The keys of the app (space, digits...) work again once the text field is left.
-void JamPage::leaveEditor()
-{
-    if (!gridEditor.hasKeyboardFocus(true))
-        return;
-    for (auto* parent = getParentComponent(); parent != nullptr; parent = parent->getParentComponent())
-        if (parent->getWantsKeyboardFocus())
-        {
-            parent->grabKeyboardFocus();
-            return;
-        }
-}
-
 void JamPage::togglePlay()
 {
-    leaveEditor();
+    UiStyle::giveKeyboardBack(gridEditor);
     if (band.isPlaying())
     {
         band.stop();
@@ -291,7 +278,7 @@ void JamPage::timerCallback()
 
 void JamPage::mouseUp(const juce::MouseEvent& e)
 {
-    leaveEditor();
+    UiStyle::giveKeyboardBack(gridEditor);
     if (band.isPlaying())
         return;
     for (int bar = 0; bar < grid.bars; ++bar)
