@@ -16,7 +16,7 @@ namespace UiStyle
                         inset, listFill, cardOutline, outline, controlFill, controlOutline, lampOff,
                         textBright, textNormal, textDim, accent, accentText, primaryButton,
                         good, warn, bad;
-    inline juce::Colour onAccent { 0xffffffff };    // Text on the accent colour: worked out from it
+    inline juce::Colour onAccent, onWarn, onGood;    // Text on these colours: worked out from them
 
     // What a theme defines, in the order of roles()
     enum class Role
@@ -55,8 +55,8 @@ namespace UiStyle
             { accent, "accent", "Accent" },
             { accentText, "accentText", "Accent on text" },
             { primaryButton, "primaryButton", "Main buttons" },
-            { good, "good", "Good, in tune" },
-            { warn, "warn", "Warning, beat" },
+            { good, "good", "Good, solo" },
+            { warn, "warn", "Warning, mute" },
             { bad, "bad", "Error, clipping" },
         } };
         return all;
@@ -187,8 +187,13 @@ namespace UiStyle
         const auto& theme = themes()[(size_t) currentTheme];
         for (int i = 0; i < numRoles; ++i)
             roles()[(size_t) i].colour = theme[(Role) i];
-        const juce::Colour darkText(0xff101418);
-        onAccent = contrast(juce::Colours::white, accent) >= 2.6f ? juce::Colours::white : darkText;
+        const auto textOn = [](juce::Colour fill)
+        {
+            return contrast(juce::Colours::white, fill) >= 2.6f ? juce::Colours::white : juce::Colour(0xff101418);
+        };
+        onAccent = textOn(accent);
+        onWarn = textOn(warn);
+        onGood = textOn(good);
     }
 
     inline juce::String freeThemeName(const juce::String& wanted)
@@ -265,6 +270,13 @@ namespace UiStyle
         entry.getDynamicObject()->setProperty("c" + juce::String(colourId),
                                               (juce::int64) reinterpret_cast<juce::pointer_sized_int>(&role));
         component.setColour(colourId, role);
+    }
+
+    // The colours of a toggle button while it is on
+    inline void setOnColours(juce::TextButton& button, const juce::Colour& fill, const juce::Colour& text)
+    {
+        setThemeColour(button, juce::TextButton::buttonOnColourId, fill);
+        setThemeColour(button, juce::TextButton::textColourOnId, text);
     }
 
     // Gives a component and everything inside it the colours of the current theme.

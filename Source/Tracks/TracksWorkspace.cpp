@@ -315,9 +315,9 @@ public:
         };
         addAndMakeVisible(inputBox);
 
-        setupToggle(muteButton, track->muted, "Mute", juce::Colour(0xffc2833a));
-        setupToggle(soloButton, track->solo, "Solo: hear only this track", juce::Colour(0xffb59f2f));
-        setupToggle(looperButton, track->toLooper, "Let the looper record this track", juce::Colour(0xff3478e5));
+        setupToggle(muteButton, track->muted, "Mute", UiStyle::warn, UiStyle::onWarn);
+        setupToggle(soloButton, track->solo, "Solo: hear only this track", UiStyle::good, UiStyle::onGood);
+        setupToggle(looperButton, track->toLooper, "Let the looper record this track", UiStyle::accent, UiStyle::onAccent);
 
         volume.setSliderStyle(juce::Slider::LinearHorizontal);
         volume.setTextBoxStyle(juce::Slider::TextBoxRight, false, 66, 22);
@@ -487,12 +487,13 @@ private:
         midiButton.setButtonText(text);
     }
 
-    void setupToggle(juce::TextButton& button, std::atomic<bool>& value, const char* tooltip, juce::Colour colour)
+    void setupToggle(juce::TextButton& button, std::atomic<bool>& value, const char* tooltip,
+                     const juce::Colour& fill, const juce::Colour& text)
     {
         button.setClickingTogglesState(true);
         button.setToggleState(value.load(), juce::dontSendNotification);
         button.setTooltip(tooltip);
-        button.setColour(juce::TextButton::buttonOnColourId, colour);
+        UiStyle::setOnColours(button, fill, text);
         button.onClick = [&button, &value] { value.store(button.getToggleState()); };
         addAndMakeVisible(button);
     }

@@ -129,7 +129,7 @@ public:
 
         muteButton.setClickingTogglesState(true);
         muteButton.setTooltip("Mute");
-        muteButton.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffc2833a));
+        UiStyle::setOnColours(muteButton, UiStyle::warn, UiStyle::onWarn);
         levelSlider.setTooltip("Level");
         levelSlider.setDoubleClickReturnValue(true, 1.0);
         levelSlider.setRange(0.0, 2.0, 0.01);
