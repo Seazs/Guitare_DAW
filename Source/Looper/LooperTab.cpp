@@ -616,8 +616,12 @@ LooperTabComponent::LooperTabComponent()
     };
     addChildComponent(gridBarsBox);
 
-    saveLoopButton.onClick = [this] { saveNamedLoopSet(); };
+    saveLoopButton.onClick = [this] { saveCurrentLoopSet(); };
     addAndMakeVisible(saveLoopButton);
+
+    saveLoopAsButton.setTooltip("Save under a new name");
+    saveLoopAsButton.onClick = [this] { saveNamedLoopSet(); };
+    addAndMakeVisible(saveLoopAsButton);
 
     loadLoopButton.onClick = [this] { showLoadLoopSetDialog(); };
     addAndMakeVisible(loadLoopButton);
@@ -627,7 +631,10 @@ LooperTabComponent::LooperTabComponent()
         // Autosave.old only exists if the app stopped while swapping in a new copy.
         const auto autosaveDirectory = getAutosaveDirectory();
         if (loadLoopSet(autosaveDirectory) || loadLoopSet(autosaveDirectory.getSiblingFile("Autosave.old")))
+        {
+            currentLoopSet = juce::File();      // it can come from any set: ask for a name
             markAutosaveUpToDate();
+        }
         else
             juce::Logger::writeToLog("No valid loop autosave was found.");
     };
@@ -715,6 +722,7 @@ void LooperTabComponent::updateLoopDirectoryLabel()
 {
     loopDirectoryLabel.setText("Save folder: " + defaultLoopDirectory.getFullPathName(),
                                juce::dontSendNotification);
+    chooseLoopDirectoryButton.setTooltip("Choose where sets are saved. Now: " + defaultLoopDirectory.getFullPathName());
 }
 
 void LooperTabComponent::chooseLoopDirectory()
@@ -734,11 +742,70 @@ void LooperTabComponent::chooseLoopDirectory()
                                  });
 }
 
+bool LooperTabComponent::openLoopSet(const juce::File& directory)
+{
+    if (!loadLoopSet(directory))
+        return false;
+    // The recovery copies are listed too, but saving a song must not replace them.
+    currentLoopSet = directory.getFileName().startsWith("Autosave") ? juce::File() : directory;
+    loopSetSavedAt = 0;
+    return true;
+}
+
+// Everything is written to a temporary folder first, so that a full disk or a crash
+// cannot damage the set that is replaced. Other files in the folder are kept.
+bool LooperTabComponent::overwriteLoopSet(const juce::File& directory)
+{
+    const auto temp = directory.getSiblingFile(directory.getFileName() + ".saving");
+    temp.deleteRecursively();
+    if (!saveLoopSet(temp) || !directory.createDirectory())
+    {
+        temp.deleteRecursively();
+        return false;
+    }
+
+    // state.xml goes last. On failure the temporary folder stays: it is a complete set.
+    for (int lane = 1; lane <= maxTracks; ++lane)
+    {
+        const auto name = "track" + juce::String(lane) + ".wav";
+        const auto written = temp.getChildFile(name);
+        const auto target = directory.getChildFile(name);
+        if (written.existsAsFile() ? !written.moveFileTo(target) : !target.deleteFile())
+            return false;
+    }
+    if (!temp.getChildFile("state.xml").moveFileTo(directory.getChildFile("state.xml")))
+        return false;
+
+    temp.deleteRecursively();
+    currentLoopSet = directory;
+    loopSetSavedAt = juce::Time::getMillisecondCounter();
+    return true;
+}
+
+void LooperTabComponent::saveLoopSetTo(const juce::File& directory)
+{
+    if (!overwriteLoopSet(directory))
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Save set",
+            "Could not save \"" + directory.getFileName() + "\". Check that the disk is not full and that "
+            "no other program uses its files.\n\n" + directory.getFullPathName(), {}, this);
+}
+
+void LooperTabComponent::saveCurrentLoopSet()
+{
+    if (!saveLoopButton.isEnabled())
+        return;
+    if (currentLoopSet == juce::File())
+        saveNamedLoopSet();
+    else
+        saveLoopSetTo(currentLoopSet);
+}
+
 void LooperTabComponent::saveNamedLoopSet()
 {
     defaultLoopDirectory.createDirectory();
+    const auto suggested = currentLoopSet == juce::File() ? juce::String("New Song") : currentLoopSet.getFileName();
     loopFileChooser = std::make_unique<juce::FileChooser>(
-        "Name loop set", defaultLoopDirectory.getChildFile("New Song.loop"), "*.loop");
+        "Name loop set", defaultLoopDirectory.getChildFile(suggested + ".loop"), "*.loop");
     loopFileChooser->launchAsync(juce::FileBrowserComponent::saveMode
                                      | juce::FileBrowserComponent::canSelectFiles,
                                  [this](const juce::FileChooser& chooser)
@@ -750,8 +817,23 @@ void LooperTabComponent::saveNamedLoopSet()
                                          if (songName.isNotEmpty())
                                          {
                                              const auto songDirectory = defaultLoopDirectory.getChildFile(songName);
-                                             if (!saveLoopSet(songDirectory))
-                                                 juce::Logger::writeToLog("Failed to save loop set: " + songDirectory.getFullPathName());
+                                             if (songDirectory == currentLoopSet
+                                                 || !songDirectory.getChildFile("state.xml").existsAsFile())
+                                             {
+                                                 saveLoopSetTo(songDirectory);
+                                             }
+                                             else
+                                             {
+                                                 juce::Component::SafePointer<LooperTabComponent> safeThis(this);
+                                                 juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon,
+                                                     "Save set", "\"" + songName + "\" already exists. Replace it?",
+                                                     "Replace", "Cancel", this,
+                                                     juce::ModalCallbackFunction::create([safeThis, songDirectory](int result)
+                                                     {
+                                                         if (result != 0 && safeThis != nullptr)
+                                                             safeThis->saveLoopSetTo(songDirectory);
+                                                     }));
+                                             }
                                          }
                                      }
                                      loopFileChooser.reset();
@@ -788,7 +870,7 @@ void LooperTabComponent::showLoadLoopSetDialog()
         juce::ModalCallbackFunction::create([this, songDirectories](int result)
         {
             if (result > 0 && result <= songDirectories.size()
-                && !loadLoopSet(songDirectories[result - 1]))
+                && !openLoopSet(songDirectories[result - 1]))
                 juce::Logger::writeToLog("Failed to load loop set: " + songDirectories[result - 1].getFullPathName());
 
             loopLoadWindow.reset();
@@ -934,7 +1016,17 @@ bool LooperTabComponent::readTrackAudio(const juce::File& file, juce::AudioBuffe
 
     const int numChannels = static_cast<int>(reader->numChannels);
     const int sourceSamples = static_cast<int>(reader->lengthInSamples);
-    juce::AudioBuffer<float> sourceBuffer(numChannels, sourceSamples);
+
+    // Same rate: an exact copy, so that loading and saving again never changes a loop.
+    if (juce::approximatelyEqual(reader->sampleRate, currentSampleRate))
+    {
+        buffer.setSize(numChannels, sourceSamples);
+        return reader->read(&buffer, 0, sourceSamples, 0, true, true);
+    }
+
+    constexpr int padding = 16;     // the interpolator reads a little past the end
+    juce::AudioBuffer<float> sourceBuffer(numChannels, sourceSamples + padding);
+    sourceBuffer.clear();
     if (!reader->read(&sourceBuffer, 0, sourceSamples, 0, true, true))
         return false;
 
@@ -946,9 +1038,15 @@ bool LooperTabComponent::readTrackAudio(const juce::File& file, juce::AudioBuffe
     {
         juce::LagrangeInterpolator interpolator;
         interpolator.reset();
+
+        // Fed in advance, so that the result does not come out late.
+        constexpr int latency = 2;
+        float unused[latency];
+        const float* source = sourceBuffer.getReadPointer(channel);
+        const int consumed = interpolator.process(1.0, source, unused, latency);
         interpolator.process(
             reader->sampleRate / currentSampleRate,
-            sourceBuffer.getReadPointer(channel),
+            source + consumed,
             buffer.getWritePointer(channel),
             targetSamples);
     }
@@ -1037,6 +1135,8 @@ bool LooperTabComponent::loadLoopSet(const juce::File& directory)
 
     const int desiredTrackCount = juce::jlimit(0, maxTracks,
         stateXml->getIntAttribute("trackCount", currentTrackCount));
+    const double savedRate = stateXml->getDoubleAttribute("sampleRate", currentSampleRate);
+    const double rateRatio = savedRate > 0.0 ? currentSampleRate / savedRate : 1.0;
     std::array<juce::AudioBuffer<float>, maxTracks> loadedBuffers;
     std::array<int, maxTracks> sampleCounts {};
     std::array<float, maxTracks> levels {};
@@ -1058,9 +1158,11 @@ bool LooperTabComponent::loadLoopSet(const juce::File& directory)
         if (!audioFile.existsAsFile() || !readTrackAudio(audioFile, loadedBuffers[laneIndex]))
             continue;
 
-        sampleCounts[laneIndex] = juce::jmin(
-            trackXml->getIntAttribute("samples", loadedBuffers[laneIndex].getNumSamples()),
-            loadedBuffers[laneIndex].getNumSamples());
+        // The audio was converted to the current sample rate, so its length is too.
+        const int loadedSamples = loadedBuffers[laneIndex].getNumSamples();
+        const int savedSamples = trackXml->getIntAttribute("samples", 0);
+        sampleCounts[laneIndex] = savedSamples <= 0 ? loadedSamples
+            : juce::jmin(loadedSamples, juce::roundToInt(savedSamples * rateRatio));
         levels[laneIndex] = static_cast<float>(trackXml->getDoubleAttribute("level", 1.0));
         trimStarts[laneIndex] = static_cast<float>(trackXml->getDoubleAttribute("trimStart", 0.0));
         trimEnds[laneIndex] = static_cast<float>(trackXml->getDoubleAttribute("trimEnd", 0.0));
@@ -1204,6 +1306,12 @@ bool LooperTabComponent::handleKeyPress(const juce::KeyPress& key)
         return true;
     }
 
+    if (key == juce::KeyPress('s', juce::ModifierKeys::ctrlModifier, 0) && isShowing())
+    {
+        saveCurrentLoopSet();
+        return true;
+    }
+
     if (key == juce::KeyPress('z', juce::ModifierKeys::ctrlModifier, 0) && isShowing())
     {
         undoLastLayer();
@@ -1280,11 +1388,13 @@ void LooperTabComponent::resized()
 
     toolbar.removeFromTop(10);
     auto fileRow = toolbar.removeFromTop(30);
-    place(fileRow, saveLoopButton, 100);
-    place(fileRow, loadLoopButton, 100);
+    place(fileRow, saveLoopButton, 84);
+    place(fileRow, saveLoopAsButton, 78);
+    place(fileRow, loadLoopButton, 84);
     place(fileRow, loadAutosaveButton, 116);
     place(fileRow, chooseLoopDirectoryButton, 110);
     loopDirectoryLabel.setBounds(fileRow);
+    loopDirectoryLabel.setVisible(fileRow.getWidth() >= 150);     // otherwise see the tooltip
 
     area.removeFromTop(10);
     lanesViewport.setBounds(area);
@@ -1315,6 +1425,15 @@ void LooperTabComponent::timerCallback()
     }
     recordArmButton.setButtonText(getRecordButtonText());
     refreshTempoControls();
+
+    // Once everything is cleared the next loop is a new song: it must not replace the old one.
+    const bool idle = recordingTrackIndex.load() < 0;
+    if (getTrackCountReady() == 0 && idle)
+        currentLoopSet = juce::File();
+    saveLoopButton.setEnabled(getTrackCountReady() > 0 && idle);
+    saveLoopAsButton.setEnabled(saveLoopButton.isEnabled());
+    saveLoopButton.setTooltip(currentLoopSet == juce::File() ? juce::String("Save under a name (Ctrl+S)")
+        : "Save over \"" + currentLoopSet.getFileName() + "\" (Ctrl+S)");
     undoButton.setEnabled(lastLayerIndex.load() >= 0 || recordingTrackIndex.load() > 0);
     clearButton.setEnabled(getTrackCountReady() > 0 || recordingTrackIndex.load() >= 0);
 
@@ -2012,6 +2131,11 @@ juce::String LooperTabComponent::getTransportStatusText() const
         status << ", playing the loop point";
     if (readyTracks == 0 && mode == TransportMode::Stopped)
         status = "Press Space or Record to start a loop";
+    if (currentLoopSet != juce::File())
+    {
+        const bool justSaved = loopSetSavedAt != 0 && juce::Time::getMillisecondCounter() - loopSetSavedAt < 3000;
+        status = (justSaved ? "Saved \"" : "\"") + currentLoopSet.getFileName() + "\": " + status;
+    }
 
     return status;
 }

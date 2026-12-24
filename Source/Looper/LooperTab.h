@@ -49,6 +49,9 @@ public:
     void restoreStateFromXml(const juce::XmlElement& stateXml);
     bool saveLoopSet(const juce::File& directory, bool writeAudio = true);
     bool loadLoopSet(const juce::File& directory);
+    bool openLoopSet(const juce::File& directory);          // load, and remember it for the next save
+    bool overwriteLoopSet(const juce::File& directory);     // save over it, or create it
+    juce::File getCurrentLoopSet() const { return currentLoopSet; }
     juce::File getAutosaveDirectory() const;
     void setTrackCount(int trackCount);
     int getTrackCount() const { return currentTrackCount; }
@@ -77,7 +80,9 @@ private:
     juce::String getAutosaveParameterSignature() const;
     void markAutosaveUpToDate();
     void chooseLoopDirectory();
+    void saveCurrentLoopSet();
     void saveNamedLoopSet();
+    void saveLoopSetTo(const juce::File& directory);
     void showLoadLoopSetDialog();
     void pressRecord();
     void undoLastLayer();
@@ -153,6 +158,7 @@ private:
     juce::ComboBox gridBarsBox;
     juce::ComboBox seamPreviewLengthBox;
     juce::TextButton saveLoopButton { "Save set" };
+    juce::TextButton saveLoopAsButton { "Save as" };
     juce::TextButton loadLoopButton { "Load set" };
     juce::TextButton loadAutosaveButton { "Load autosave" };
     juce::TextButton chooseLoopDirectoryButton { "Save folder" };
@@ -219,6 +225,8 @@ private:
     juce::uint32 pendingChangeSeenAt = 0;
     bool autosaveRotatedThisRun = false;
     juce::File defaultLoopDirectory;
+    juce::File currentLoopSet;              // the set that was loaded or saved last. Empty: none
+    juce::uint32 loopSetSavedAt = 0;
 
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LooperTabComponent)

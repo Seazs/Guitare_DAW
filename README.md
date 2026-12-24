@@ -94,7 +94,8 @@ The Looper tab supports up to ten lanes:
 - The looper is autosaved about a second after any change (a finished recording, undo, lane removal, level, mute, trim) and when the app closes. A lane still recording is not saved.
 - Use **Load autosave** to restore the most recent recovery copy after restarting. The copy from the previous session is kept as `Autosave.previous` and can be opened with **Load set**.
 - Use **Save folder** to choose and view the default song library folder.
-- Use **Save set** to enter a song name; each song is stored in its own folder inside the library.
+- **Save set** (Ctrl+S) saves over the set you loaded or saved last; its name is shown next to the title. A new loop asks for a song name first. Each song is stored in its own folder inside the library.
+- **Save as** saves under another name. After **Clear all**, the next loop is a new song.
 - Use **Load set** to choose from the saved songs in the library.
 
 Loop sets contain a `state.xml` metadata file and one 32-bit floating-point WAV file per populated lane. The automatic recovery copy is stored in an `Autosave` folder inside the selected song library. It is written to a temporary folder first and then swapped in, so a valid copy always exists. **Clear all** does not touch it: the last copy stays until something new is recorded.
