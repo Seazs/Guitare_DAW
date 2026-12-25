@@ -9,8 +9,13 @@ public:
     VSTPluginManager();
     ~VSTPluginManager();
 
-    void scanForPlugins(const juce::StringArray& paths);
-    void scanDefaultPaths();
+    // Both return the plugins that crashed or hung while they were read.
+    juce::StringArray scanForPlugins(const juce::StringArray& paths);
+    juce::StringArray scanDefaultPaths();
+
+    // The app starts a copy of itself to read each plugin, so that a faulty plugin cannot
+    // close it. When this process is such a copy, this reads the plugin and never returns.
+    static void runScanProcessIfRequested();
 
     const juce::KnownPluginList& getKnownPlugins() const { return knownPlugins; }
     juce::KnownPluginList& getKnownPlugins() { return knownPlugins; }
@@ -24,7 +29,7 @@ public:
     juce::AudioPluginFormatManager& getFormatManager() { return formatManager; }
 
     void loadOrScan(const juce::File& cacheFile);
-    void rescan();
+    juce::StringArray rescan();
 
 private:
     void removeDuplicates();

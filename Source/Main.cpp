@@ -8,6 +8,7 @@
 
 #include <JuceHeader.h>
 #include "MainComponent.h"
+#include "VST/VSTPluginManager.h"
 
 //==============================================================================
 class GuitarFXApplication  : public juce::JUCEApplication
@@ -23,7 +24,7 @@ public:
     //==============================================================================
     void initialise (const juce::String& commandLine) override
     {
-        // This method is where you should put your application's initialisation code..
+        VSTPluginManager::runScanProcessIfRequested();
 
         mainWindow.reset (new MainWindow (getApplicationName()));
     }

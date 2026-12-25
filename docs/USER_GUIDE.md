@@ -72,9 +72,12 @@ On Windows, the default scan locations are:
 
 - `C:\Program Files\Common Files\VST3`
 - `C:\Program Files (x86)\Common Files\VST3`
+- `%LOCALAPPDATA%\Programs\Common\VST3`
 - `%APPDATA%\VST3`
 
 Only these folders are scanned.
+
+Each new plugin is read in a separate process, so a faulty plugin cannot close the app during a scan. **Rescan plugins** names the plugins that could not be read.
 
 ## MIDI
 

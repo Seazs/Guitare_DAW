@@ -538,9 +538,13 @@ public:
         rescan.onClick = [this]
         {
             juce::MouseCursor::showWaitCursor();
-            owner->pluginManager.rescan();
+            const auto failed = owner->pluginManager.rescan();
             juce::MouseCursor::hideWaitCursor();
             rebuild();
+            if (!failed.isEmpty())
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Rescan plugins",
+                    "These plugins stopped working while they were read, and were not added:\n\n"
+                        + failed.joinIntoString("\n"));
         };
         rescan.setTooltip("Look for VST3 plugins (can take a while)");
         addAndMakeVisible(rescan);
