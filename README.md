@@ -120,11 +120,18 @@ The Practice tab helps to learn the neck, the scales and the chords. It listens 
 - **Fretboard quiz** asks for 20 notes, such as "C on the A string". Play the note, or click it on the neck. Choose the strings, and natural notes or all twelve. **Name the note** works the other way: the neck shows a fret, and you choose its name. The two have separate results.
 - Weak and slow notes are asked more often. Outside a quiz the neck shows every note, coloured from red to green for those already asked.
 - The app hears the pitch, not the string: the same note played on another string is accepted.
+- **Name a chord** listens to a chord and gives its name, its notes and its other possible names. The neck shows where its notes are.
+  - Strum once and let it ring for about half a second. It listens to the clean input, before the effects.
+  - The same chord an octave higher has the same name: E5 is E5 on the open string and at fret 12. The lowest note is ringed on the neck, with the frets where the chord can be played from.
+  - The chords are kept in a list. Click one to remove it. **Use in Jam** makes a grid of them, one bar each.
+  - A note hidden in the harmonics of a lower one can be missed, such as the high F# of Em9, which is then named Em7.
 - **Jam** plays a chord grid with drums, bass and electric piano, to improvise over.
   - Type one chord per bar: `Am F C G`. With bar lines, the chords of a bar share it: `Am | F G | C`. `%` repeats the last chord. `Lam Fa Do Sol` works too.
+  - A power chord is played as on the guitar, at its lowest place on the low E string. To move a chord, stop the band, click the chord and choose its fret, or type it: `E5@12`.
   - The key is worked out from the chords, and each chord shows its degree (i, VI, V7...). Choose the key yourself if the guess is wrong.
   - The neck follows the band: bright notes are in the current chord, dim notes are in the scale. While the band is stopped, click a chord to see its notes.
   - The band counts in and follows the tempo of the header. It goes on when you open another tab. The looper does not record it; when the looper restarts its loop from the beginning, the grid restarts with it.
+- **Frets 0-24** at the top right shows the whole neck, only frets 0-12, or only frets 12-24.
 - **C D E** at the top right changes the note names to Do Re Mi.
 
 Progress is kept in `practice.xml`, next to the application settings.

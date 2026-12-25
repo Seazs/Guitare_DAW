@@ -155,6 +155,7 @@
     <ClCompile Include="..\..\Source\Practice\FretboardView.cpp"/>
     <ClCompile Include="..\..\Source\Practice\PracticeTab.cpp"/>
     <ClCompile Include="..\..\Source\Practice\JamPage.cpp"/>
+    <ClCompile Include="..\..\Source\Practice\ChordPage.cpp"/>
     <ClCompile Include="..\..\Source\Effects\CabinetEffect.cpp"/>
     <ClCompile Include="..\..\Source\Effects\DelayEffect.cpp"/>
     <ClCompile Include="..\..\Source\Effects\DistortionEffect.cpp"/>
@@ -3035,6 +3036,8 @@
     <ClInclude Include="..\..\Source\Practice\JamPage.h"/>
     <ClInclude Include="..\..\Source\Practice\BackingBand.h"/>
     <ClInclude Include="..\..\Source\Practice\ChordGrid.h"/>
+    <ClInclude Include="..\..\Source\Practice\ChordFinder.h"/>
+    <ClInclude Include="..\..\Source\Practice\ChordPage.h"/>
     <ClInclude Include="..\..\Source\Effects\CabinetEffect.h"/>
     <ClInclude Include="..\..\Source\Effects\DelayEffect.h"/>
     <ClInclude Include="..\..\Source\Effects\DistortionEffect.h"/>

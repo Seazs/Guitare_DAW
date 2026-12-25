@@ -1,14 +1,15 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "ChordPage.h"
 #include "FretboardView.h"
 #include "FretQuiz.h"
 #include "JamPage.h"
 #include "PitchDetector.h"
 #include <atomic>
 
-// The Practice page: scales and chords on the neck, a quiz to learn the notes, and a
-// chord grid with a band to improvise over.
+// The Practice page: scales and chords on the neck, a quiz to learn the notes, the name
+// of the chord being played, and a chord grid with a band to improvise over.
 // It listens to the guitar only while it is on screen.
 class PracticeTab : public juce::Component, private juce::Timer
 {
@@ -31,7 +32,7 @@ private:
     // Beside the scales and chords in the list: the whole neck, to study it
     static constexpr int allNotesId = 101, naturalNotesId = 102;
 
-    enum class Mode { explore, quiz, jam };
+    enum class Mode { explore, quiz, chord, jam };
     enum class QuizState { idle, asking, answered, finished };
 
     void timerCallback() override;
@@ -40,6 +41,7 @@ private:
     void showMode(Mode newMode);
     void updateControls();
     void updateBoard();
+    void updateShownFrets();
     void fretClicked(int string, int fret);
 
     void startQuiz();
@@ -69,10 +71,11 @@ private:
     TempoClock& clock;
     BackingBand band;
     JamPage jam { clock, band };
+    ChordPage chordPage;
 
     juce::Label titleLabel, hintLabel;
-    juce::TextButton exploreButton { "Scales and chords" }, quizButton { "Fretboard quiz" }, jamButton { "Jam" };
-    juce::ComboBox namingBox, rootBox, shapeBox, positionBox, labelBox;
+    juce::TextButton exploreButton { "Scales and chords" }, quizButton { "Fretboard quiz" }, chordButton { "Name a chord" }, jamButton { "Jam" };
+    juce::ComboBox namingBox, fretsBox, rootBox, shapeBox, positionBox, labelBox;
     juce::OwnedArray<juce::TextButton> stringButtons;
     juce::ComboBox directionBox, notesBox;
     juce::OwnedArray<juce::TextButton> nameButtons;     // The answers when naming notes, by pitch

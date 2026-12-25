@@ -42,6 +42,12 @@
               file="Source/Practice/BackingBand.h"/>
         <FILE id="Pract10" name="ChordGrid.h" compile="0" resource="0"
               file="Source/Practice/ChordGrid.h"/>
+        <FILE id="Pract11" name="ChordFinder.h" compile="0" resource="0"
+              file="Source/Practice/ChordFinder.h"/>
+        <FILE id="Pract12" name="ChordPage.cpp" compile="1" resource="0"
+              file="Source/Practice/ChordPage.cpp"/>
+        <FILE id="Pract13" name="ChordPage.h" compile="0" resource="0"
+              file="Source/Practice/ChordPage.h"/>
       </GROUP>
       <GROUP id="{5B1C7C10-0000-4000-8000-000000000000}" name="Effects">
         <FILE id="E1fx00" name="CabinetEffect.cpp" compile="1" resource="0" file="Source/Effects/CabinetEffect.cpp"/>

@@ -37,11 +37,19 @@ public:
         {
             const auto& span = grid.spans[s];
             auto& chord = next.chords[s];
+            const int low = span.chord.low > 0 ? span.chord.low : span.chord.lowestMidi();
+            const bool asPlayed = span.chord.low > 0 || span.chord.isPowerChord();
             chord.count = 0;
             for (const auto& degree : span.chord.kind().shape.degrees)
-                chord.pitches[(size_t) chord.count++] = Theory::mod12(span.chord.pitch() + degree.semitones);
-            chord.root = span.chord.pitch();
-            chord.bass = span.chord.hasBass ? Theory::pitchOf(span.chord.bass) : chord.root;
+            {
+                // As on the guitar, from the lowest note up: C5 is then above Bb5. The other
+                // chords stay between G3 and F#4, to follow each other without jumps.
+                const int pitch = span.chord.pitch() + degree.semitones, i = chord.count++;
+                chord.piano[(size_t) i] = asPlayed ? low + 12 + Theory::mod12(pitch - low) : 55 + Theory::mod12(pitch - 55);
+                // The bass plays one octave under the guitar
+                chord.bassNotes[(size_t) i] = span.chord.low > 0 ? low - 12 + Theory::mod12(pitch - low) : 28 + Theory::mod12(pitch - 28);
+            }
+            chord.bass = low - 12;
             for (int b = 0; b < span.beats; ++b)
                 next.chordAt[(size_t) (span.start + b)] = (std::uint8_t) s;
         }
@@ -122,7 +130,7 @@ public:
     }
 
 private:
-    struct SongChord { std::array<int, 6> pitches {}; int count = 0, root = 0, bass = 0; };
+    struct SongChord { std::array<int, 6> piano {}, bassNotes {}; int count = 0, bass = 0; };     // MIDI notes
     struct Song
     {
         int bars = 0;
@@ -241,9 +249,7 @@ private:
             cut(Sound::piano, offset);
             for (int i = 0; i < chord.count; ++i)
             {
-                // Every note between G3 and F#4: chords then follow each other without jumps
-                const int midi = 55 + Theory::mod12(chord.pitches[(size_t) i] - 55);
-                trigger(Sound::piano, offset, hit.velocity / std::sqrt((float) chord.count), frequencyOf(midi), seconds,
+                trigger(Sound::piano, offset, hit.velocity / std::sqrt((float) chord.count), frequencyOf(chord.piano[(size_t) i]), seconds,
                         0.35f + 0.3f * (float) i / (float) std::max(1, chord.count - 1));
             }
         }
@@ -252,8 +258,8 @@ private:
             if (!partOn[bass].load())
                 return;
             cut(Sound::bass, offset);
-            const int pitch = hit.note == rootNote ? chord.bass : chord.pitches[(size_t) std::min(hit.note == secondNote ? 1 : 2, chord.count - 1)];
-            trigger(Sound::bass, offset, hit.velocity, frequencyOf(28 + Theory::mod12(pitch - 28)), seconds);
+            const int midi = hit.note == rootNote ? chord.bass : chord.bassNotes[(size_t) std::min(hit.note == secondNote ? 1 : 2, chord.count - 1)];
+            trigger(Sound::bass, offset, hit.velocity, frequencyOf(midi), seconds);
         }
         else if (partOn[drums].load())
             trigger(hit.sound, offset, hit.velocity, 0.0, 0.5);

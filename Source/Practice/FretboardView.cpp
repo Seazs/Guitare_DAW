@@ -24,10 +24,16 @@ void FretboardView::setHighlightedString(int string)
         repaint();
 }
 
-void FretboardView::setFretRange(int firstFret, int lastFret)
+void FretboardView::setPosition(const Theory::Position* newPosition)
 {
-    rangeFirst = firstFret;
-    rangeLast = lastFret;
+    position = newPosition != nullptr ? std::optional<Theory::Position>(*newPosition) : std::nullopt;
+    repaint();
+}
+
+void FretboardView::setShownFrets(int firstFret, int lastFret)
+{
+    firstShown = firstFret;
+    lastShown = lastFret;
     repaint();
 }
 
@@ -39,41 +45,44 @@ void FretboardView::setNaming(Theory::Naming newNaming)
 
 juce::Rectangle<float> FretboardView::cell(int string, int fret) const
 {
-    const float w = ((float) getWidth() - nameWidth) / (float) (Theory::numFrets + 1);
+    const float w = ((float) getWidth() - nameWidth) / (float) (lastShown - firstShown + 1);
     const float h = ((float) getHeight() - numberHeight) / (float) Theory::numStrings;
-    return { nameWidth + w * (float) fret, h * (float) (Theory::numStrings - 1 - string), w, h };
+    return { nameWidth + w * (float) (fret - firstShown), h * (float) (Theory::numStrings - 1 - string), w, h };
 }
 
 void FretboardView::paint(juce::Graphics& g)
 {
-    const auto top = cell(Theory::numStrings - 1, 1);
-    const auto bottom = cell(0, Theory::numFrets);
+    const auto top = cell(Theory::numStrings - 1, juce::jmax(1, firstShown));
+    const auto bottom = cell(0, lastShown);
     const juce::Rectangle<float> wood(top.getX(), top.getY(), bottom.getRight() - top.getX(), bottom.getBottom() - top.getY());
 
     g.setColour(UiStyle::inset);
     g.fillRoundedRectangle(wood, 4.0f);
 
-    if (rangeFirst >= 0)
+    if (position)
     {
-        const auto first = cell(Theory::numStrings - 1, rangeFirst), last = cell(0, juce::jmin(rangeLast, Theory::numFrets));
         g.setColour(UiStyle::accent.withAlpha(0.14f));
-        g.fillRect(juce::Rectangle<float>(first.getTopLeft(), last.getBottomRight()));
+        for (int fret = firstShown; fret <= lastShown; ++fret)
+            if (position->contains(fret))
+                g.fillRect(cell(0, fret).withTop(wood.getY()));
     }
 
     // Inlays
     g.setColour(UiStyle::cardLight);
     const auto dot = [&](int fret, float y)
     {
-        g.fillEllipse(juce::Rectangle<float>(12.0f, 12.0f).withCentre({ cell(0, fret).getCentreX(), wood.getY() + wood.getHeight() * y }));
+        if (fret >= firstShown && fret <= lastShown)
+            g.fillEllipse(juce::Rectangle<float>(12.0f, 12.0f).withCentre({ cell(0, fret).getCentreX(), wood.getY() + wood.getHeight() * y }));
     };
-    for (int fret : { 3, 5, 7, 9, 15 })
+    for (int fret : { 3, 5, 7, 9, 15, 17, 19, 21 })
         dot(fret, 0.5f);
-    dot(12, 1.0f / 3.0f);
-    dot(12, 2.0f / 3.0f);
+    for (int fret : { 12, 24 })
+        for (float y : { 1.0f / 3.0f, 2.0f / 3.0f })
+            dot(fret, y);
 
     // Frets, the nut thicker, and their numbers
     g.setFont(UiStyle::makeFont(12.5f));
-    for (int fret = 0; fret <= Theory::numFrets; ++fret)
+    for (int fret = firstShown; fret <= lastShown; ++fret)
     {
         const auto c = cell(0, fret);
         g.setColour(fret == 0 ? UiStyle::textNormal : UiStyle::controlOutline);
@@ -84,7 +93,7 @@ void FretboardView::paint(juce::Graphics& g)
 
     for (int s = 0; s < Theory::numStrings; ++s)
     {
-        const auto c = cell(s, 0);
+        const auto c = cell(s, firstShown);
         const bool lit = s == highlightedString;
         const float thickness = 3.4f - 0.45f * (float) s + (lit ? 1.5f : 0.0f);
         g.setColour(lit ? UiStyle::warn : UiStyle::lampOff);
@@ -98,11 +107,13 @@ void FretboardView::paint(juce::Graphics& g)
     const auto markArea = [&](int string, int fret)
     {
         const auto c = cell(string, fret);
-        return c.withSizeKeepingCentre(juce::jmin(c.getWidth() - 6.0f, 46.0f), juce::jmin(c.getHeight() - 6.0f, 30.0f));
+        return c.withSizeKeepingCentre(juce::jmin(c.getWidth() - (c.getWidth() < 46.0f ? 3.0f : 6.0f), 46.0f), juce::jmin(c.getHeight() - 6.0f, 30.0f));
     };
 
     for (const auto& mark : marks)
     {
+        if (mark.fret < firstShown || mark.fret > lastShown)
+            continue;
         const auto area = markArea(mark.string, mark.fret);
         const float corner = area.getHeight() * 0.5f;
         auto fill = UiStyle::cardLight, text = UiStyle::textBright;
@@ -129,7 +140,16 @@ void FretboardView::paint(juce::Graphics& g)
         }
         g.setColour(text);
         g.setFont(UiStyle::makeFont(14.0f, mark.style != Style::faint));
-        g.drawFittedText(mark.text, area.toNearestInt().reduced(3, 0), juce::Justification::centred, 1, 0.6f);
+        // On a narrow fret, the two names of a black key go one above the other.
+        if (area.getWidth() < 46.0f && mark.text.contains(" / "))
+        {
+            const auto box = area.toNearestInt().reduced(1);
+            g.setFont(UiStyle::makeFont(11.0f, mark.style != Style::faint));
+            g.drawFittedText(mark.text.upToFirstOccurrenceOf(" / ", false, false), box.withTrimmedBottom(box.getHeight() / 2), juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText(mark.text.fromFirstOccurrenceOf(" / ", false, false), box.withTrimmedTop(box.getHeight() / 2), juce::Justification::centred, 1, 0.7f);
+        }
+        else
+            g.drawFittedText(mark.text, area.toNearestInt().reduced(3, 0), juce::Justification::centred, 1, 0.6f);
     }
 
     if (playedMidi >= 0)
@@ -138,7 +158,7 @@ void FretboardView::paint(juce::Graphics& g)
         for (int s = 0; s < Theory::numStrings; ++s)
         {
             const int fret = playedMidi - Theory::openMidi[s];
-            if (fret >= 0 && fret <= Theory::numFrets)
+            if (fret >= firstShown && fret <= lastShown)
             {
                 const auto area = markArea(s, fret).expanded(2.0f);
                 g.drawRoundedRectangle(area, area.getHeight() * 0.5f, 3.0f);
@@ -151,7 +171,7 @@ void FretboardView::mouseUp(const juce::MouseEvent& e)
 {
     if (onFretClicked)
         for (int s = 0; s < Theory::numStrings; ++s)
-            for (int f = 0; f <= Theory::numFrets; ++f)
+            for (int f = firstShown; f <= lastShown; ++f)
                 if (cell(s, f).contains(e.position))
                 {
                     onFretClicked(s, f);

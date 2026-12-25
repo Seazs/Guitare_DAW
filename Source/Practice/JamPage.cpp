@@ -40,7 +40,7 @@ JamPage::JamPage(TempoClock& c, BackingBand& b) : clock(c), band(b)
 
     gridEditor.setFont(UiStyle::makeFont(16.0f));
     gridEditor.setIndents(8, 6);
-    gridEditor.setTooltip("One chord per bar: Am F C G. For several chords in a bar, use bar lines: Am | F G | C. % repeats the last chord.");
+    gridEditor.setTooltip("One chord per bar: Am F C G. For several chords in a bar, use bar lines: Am | F G | C. % repeats the last chord. E5@12 plays E5 at fret 12.");
     gridEditor.onTextChange = [this] { readGrid(); };
     gridEditor.onReturnKey = gridEditor.onEscapeKey = [this] { UiStyle::giveKeyboardBack(gridEditor); };
     addAndMakeVisible(gridEditor);
@@ -63,6 +63,11 @@ JamPage::JamPage(TempoClock& c, BackingBand& b) : clock(c), band(b)
         box->setWantsKeyboardFocus(false);
         addAndMakeVisible(box);
     }
+
+    placeBox.setTooltip("Where the band plays this chord: the fret of its lowest note on the low E string");
+    placeBox.setWantsKeyboardFocus(false);
+    placeBox.onChange = [this] { placeChosen(); };
+    addAndMakeVisible(placeBox);
 
     for (int part = 0; part < BackingBand::numParts; ++part)
     {
@@ -144,6 +149,14 @@ void JamPage::setNaming(Theory::Naming newNaming)
     updateKey();
 }
 
+void JamPage::setGrid(const juce::String& chords)
+{
+    keyBox.setSelectedId(1, juce::dontSendNotification);
+    gridEditor.setText(chords, false);
+    span = 0;
+    readGrid();
+}
+
 void JamPage::readGrid()
 {
     // The box names the example in the text field, until the text is changed.
@@ -201,21 +214,19 @@ void JamPage::updateBoard()
     std::vector<FretboardView::Mark> marks;
     using Style = FretboardView::Style;
 
-    int first = 0, last = Theory::numFrets;
+    Theory::Position position { ' ', 0, Theory::numFrets };
     if (positionId > 1)
-    {
-        const auto p = Theory::positions(key.pitch(), Theory::keyScale(key))[(size_t) positionId - 2];
-        first = p.firstFret;
-        last = p.lastFret;
-    }
-    board.setFretRange(positionId > 1 ? first : -1, last);
+        position = Theory::positions(key.pitch(), Theory::keyScale(key))[(size_t) positionId - 2];
+    board.setPosition(positionId > 1 ? &position : nullptr);
 
     if (juce::isPositiveAndBelow(span, (int) grid.spans.size()))
     {
         const auto notes = Theory::notesOver(grid.spans[(size_t) span].chord, key, neckScale());
         for (int s = 0; s < Theory::numStrings; ++s)
-            for (int f = first; f <= juce::jmin(last, Theory::numFrets); ++f)
+            for (int f = 0; f <= Theory::numFrets; ++f)
             {
+                if (!position.contains(f))
+                    continue;
                 const auto& note = notes[(size_t) Theory::mod12(Theory::midiAt(s, f))];
                 if (note.strength > 0)
                     marks.push_back({ s, f, note.strength == 3 ? Style::root : note.strength == 2 ? Style::chord : Style::faint,
@@ -223,7 +234,36 @@ void JamPage::updateBoard()
             }
     }
     board.setMarks(std::move(marks));
+    updatePlaceBox();
     repaint();
+}
+
+void JamPage::updatePlaceBox()
+{
+    placeBox.clear(juce::dontSendNotification);
+    placeBox.setVisible(!band.isPlaying() && error.isEmpty() && juce::isPositiveAndBelow(span, (int) grid.spans.size()));
+    if (!placeBox.isVisible())
+        return;
+    const auto& chord = grid.spans[(size_t) span].chord;
+    const auto lowString = " on low " + text(Theory::noteName({ 2, 0 }, naming));
+    // Without a chosen place a power chord is played at the lowest one; the others are
+    // arranged to follow each other smoothly.
+    if (!chord.isPowerChord())
+        placeBox.addItem("Place: auto", 1);
+    for (int midi = chord.lowestMidi(); midi <= Theory::midiAt(0, Theory::numFrets); midi += 12)
+        placeBox.addItem("Fret " + juce::String(midi - Theory::openMidi[0]) + lowString, midi);
+    placeBox.setSelectedId(chord.low > 0 ? chord.low : chord.isPowerChord() ? chord.lowestMidi() : 1, juce::dontSendNotification);
+}
+
+void JamPage::placeChosen()
+{
+    if (!juce::isPositiveAndBelow(span, (int) grid.spans.size()))
+        return;
+    auto& chord = grid.spans[(size_t) span].chord;
+    const int id = placeBox.getSelectedId();
+    chord.low = id <= 1 || (chord.isPowerChord() && id == chord.lowestMidi()) ? 0 : id;
+    gridEditor.setText(text(Theory::gridText(grid, naming)), false);
+    readGrid();
 }
 
 void JamPage::setPlayedMidi(int midi)
@@ -262,6 +302,9 @@ void JamPage::timerCallback()
 {
     playButton.setButtonText(band.isPlaying() ? "Stop" : "Play");
     playButton.setToggleState(band.isPlaying(), juce::dontSendNotification);
+
+    if (placeBox.isVisible() == band.isPlaying())
+        updatePlaceBox();       // The word "Next" takes its place
 
     const int now = band.isPlaying() ? band.getBeat() : (int) BackingBand::stopped;
     if (now == beat)
@@ -358,7 +401,8 @@ void JamPage::paintGrid(juce::Graphics& g) const
             {
                 g.setColour(shown ? UiStyle::onAccent : UiStyle::textDim);
                 g.setFont(UiStyle::makeFont(12.0f));
-                g.drawFittedText(text(Theory::romanNumeral(s.chord, key)), words.removeFromBottom(words.getHeight() * 2 / 5),
+                g.drawFittedText(text(Theory::romanNumeral(s.chord, key))
+                                     + (s.chord.low > 0 ? "  fret " + juce::String(s.chord.low - Theory::openMidi[0]) : juce::String()), words.removeFromBottom(words.getHeight() * 2 / 5),
                                  juce::Justification::centred, 1, 0.6f);
             }
             g.setColour(shown ? UiStyle::onAccent : UiStyle::textBright);
@@ -422,7 +466,10 @@ void JamPage::paintChord(juce::Graphics& g, juce::Rectangle<int> area) const
     }
 
     area.removeFromTop(6);
-    juce::String line = "Land on the bright notes when the chord changes. The 3 is the strongest.";
+    const auto& kind = shown.chord.kind();
+    juce::String line = "Land on the bright notes when the chord changes.";
+    if (kind.has(3) || kind.has(4))
+        line << " The 3 is the strongest.";
     g.setColour(UiStyle::textDim);
     if (playedMidi >= 0)
     {
@@ -449,6 +496,7 @@ void JamPage::resized()
 
     gridArea = infoArea.reduced(16, 12).withTrimmedTop(26);
     gridArea.setWidth(gridArea.getWidth() * 58 / 100);
+    placeBox.setBounds(infoArea.reduced(16, 12).removeFromTop(28).removeFromRight(170));
 
     auto rows = controlArea.reduced(14, 10);
     auto top = rows.removeFromTop(31);

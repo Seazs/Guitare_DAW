@@ -16,6 +16,8 @@ public:
     std::function<bool()> isTempoLocked;        // A recorded loop fixes the tempo
 
     void setNaming(Theory::Naming newNaming);
+    void setShownFrets(int first, int last) { board.setShownFrets(first, last); }
+    void setGrid(const juce::String& chords);   // Replaces the grid
     void setPlayedMidi(int midi);               // The note heard from the guitar, or -1
 
     void loadFrom(const juce::XmlElement& xml);
@@ -34,6 +36,8 @@ private:
     void readGrid();
     void updateKey();
     void updateBoard();
+    void updatePlaceBox();
+    void placeChosen();
     void updateEditorColours();
     void togglePlay();
     juce::Rectangle<int> barArea(int bar) const;
@@ -46,6 +50,7 @@ private:
     BackingBand& band;
 
     juce::ComboBox songBox, styleBox, keyBox, scaleBox, positionBox;
+    juce::ComboBox placeBox;        // Where the shown chord is played. Its ids are 1, then MIDI notes
     UiStyle::ClickToTypeEditor gridEditor;
     juce::TextButton playButton { "Play" };
     juce::TextButton partButtons[BackingBand::numParts] { juce::TextButton("Drums"), juce::TextButton("Bass"), juce::TextButton("Chords") };

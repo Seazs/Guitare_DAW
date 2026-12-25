@@ -57,6 +57,7 @@ namespace Theory
         int quality = 0;
         bool hasBass = false;
         Note bass;                          // C/E: the E
+        int low = 0;                        // C5@8: the MIDI note at fret 8 of the low E string. 0 when not chosen
 
         const Quality& kind() const { return qualities()[(size_t) quality]; }
         int pitch() const { return pitchOf(root); }
@@ -64,6 +65,16 @@ namespace Theory
         {
             return noteName(root, naming) + kind().suffix + (hasBass ? "/" + noteName(bass, naming) : std::string());
         }
+
+        // With its position, as it is typed in a grid
+        std::string typedName(Naming naming) const
+        {
+            return name(naming) + (low > 0 ? "@" + std::to_string(low - openMidi[0]) : std::string());
+        }
+
+        // The lowest place of the neck for this chord
+        int lowestMidi() const { return openMidi[0] + mod12((hasBass ? pitchOf(bass) : pitch()) - openMidi[0]); }
+        bool isPowerChord() const { return kind().shape.degrees.size() == 2; }
     };
 
     // A chord and the beats it lasts, counted from the start of the grid
@@ -169,9 +180,30 @@ namespace Theory
     }
 
     // C D E and Do Re Mi are both understood. "Fadd9" is F, so letters are tried when Fa fails.
+    // "E5@12" gives the fret of the lowest note, on the low E string or else on the A or D string.
     inline bool parseChord(const std::string& text, Chord& chord)
     {
-        return Parsing::parseChord(text, Naming::solfege, chord) || Parsing::parseChord(text, Naming::letters, chord);
+        const auto at = text.find('@');
+        const auto name = text.substr(0, at);
+        if (!Parsing::parseChord(name, Naming::solfege, chord) && !Parsing::parseChord(name, Naming::letters, chord))
+            return false;
+        if (at == std::string::npos)
+            return true;
+
+        const auto digits = text.substr(at + 1);
+        if (digits.empty() || digits.size() > 2 || digits.find_first_not_of("0123456789") != std::string::npos)
+            return false;
+        const int fret = std::stoi(digits);
+        for (int string = 0; string < 3 && fret <= numFrets; ++string)
+        {
+            const int midi = midiAt(string, fret);
+            if (mod12(midi - chord.lowestMidi()) == 0 && midi <= midiAt(0, numFrets))
+            {
+                chord.low = midi;
+                return true;
+            }
+        }
+        return false;
     }
 
     // "Am F C G": one bar each. With bar lines, "Am | F G | C", the chords of a bar share it.
@@ -230,7 +262,11 @@ namespace Theory
                     chord = grid.spans.back().chord;
                 else if (!parseChord(bar[i], chord))
                 {
-                    grid.error = "Unknown chord: " + bar[i];
+                    const auto at = bar[i].find('@');
+                    grid.error = at != std::string::npos && parseChord(bar[i].substr(0, at), chord)
+                               ? bar[i].substr(0, at) + " is not at that fret. Its lowest note is at fret "
+                                     + std::to_string(chord.lowestMidi() - openMidi[0]) + " of the low E string"
+                               : "Unknown chord: " + bar[i];
                     return grid;
                 }
                 const int beats = lengths[bar.size() - 1][i];
@@ -242,6 +278,20 @@ namespace Theory
         if (grid.bars == 0)
             grid.error = "Type some chords, such as Am F C G";
         return grid;
+    }
+
+    // The text that gives this grid again
+    inline std::string gridText(const Grid& grid, Naming naming)
+    {
+        const bool shared = (int) grid.spans.size() > grid.bars;    // Several chords in some bar
+        std::string text;
+        for (const auto& span : grid.spans)
+        {
+            if (!text.empty())
+                text += shared && span.start % beatsPerBar == 0 ? " | " : " ";
+            text += span.chord.typedName(naming);
+        }
+        return shared && grid.bars == 1 ? text + " |" : text;
     }
 
     //==============================================================================

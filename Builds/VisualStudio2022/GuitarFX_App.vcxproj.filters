@@ -748,6 +748,9 @@
     <ClCompile Include="..\..\Source\Practice\JamPage.cpp">
       <Filter>GuitarFX\Source\Practice</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Source\Practice\ChordPage.cpp">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Source\Effects\CabinetEffect.cpp">
       <Filter>GuitarFX\Source\Effects</Filter>
     </ClCompile>
@@ -3871,6 +3874,12 @@
       <Filter>GuitarFX\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Practice\ChordGrid.h">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\ChordFinder.h">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\ChordPage.h">
       <Filter>GuitarFX\Source\Practice</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Source\Effects\CabinetEffect.h">

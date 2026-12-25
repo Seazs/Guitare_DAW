@@ -19,7 +19,7 @@ PracticeTab::PracticeTab(const juce::File& file, TempoClock& tempoClock) : progr
     UiStyle::setThemeColour(hintLabel, juce::Label::textColourId, UiStyle::textDim);
     addAndMakeVisible(hintLabel);
 
-    for (auto* button : { &exploreButton, &quizButton, &jamButton })
+    for (auto* button : { &exploreButton, &quizButton, &chordButton, &jamButton })
     {
         button->setClickingTogglesState(true);
         button->setRadioGroupId(1003);
@@ -28,12 +28,19 @@ PracticeTab::PracticeTab(const juce::File& file, TempoClock& tempoClock) : progr
     }
     exploreButton.onClick = [this] { if (exploreButton.getToggleState()) showMode(Mode::explore); };
     quizButton.onClick = [this] { if (quizButton.getToggleState()) showMode(Mode::quiz); };
+    chordButton.onClick = [this] { if (chordButton.getToggleState()) showMode(Mode::chord); };
+    chordButton.setTooltip("Play a chord to see its name");
     jamButton.onClick = [this] { if (jamButton.getToggleState()) showMode(Mode::jam); };
     jamButton.setTooltip("Improvise over a chord grid, with a band");
 
     namingBox.addItem("C D E", 1);
     namingBox.addItem(utf8("Do R\xc3\xa9 Mi"), 2);
     namingBox.setTooltip("Names of the notes");
+
+    fretsBox.addItem("Frets 0-24", 1);
+    fretsBox.addItem("Frets 0-12", 2);
+    fretsBox.addItem("Frets 12-24", 3);
+    fretsBox.setTooltip("Part of the neck to show");
 
     shapeBox.addSectionHeading("Learn the neck");
     shapeBox.addItem("All notes", allNotesId);
@@ -57,7 +64,7 @@ PracticeTab::PracticeTab(const juce::File& file, TempoClock& tempoClock) : progr
     notesBox.addItem("Natural notes", 1);
     notesBox.addItem("All 12 notes", 2);
 
-    for (auto* box : { &namingBox, &rootBox, &shapeBox, &positionBox, &labelBox, &directionBox, &notesBox })
+    for (auto* box : { &namingBox, &fretsBox, &rootBox, &shapeBox, &positionBox, &labelBox, &directionBox, &notesBox })
     {
         box->setWantsKeyboardFocus(false);
         addAndMakeVisible(box);
@@ -102,9 +109,16 @@ PracticeTab::PracticeTab(const juce::File& file, TempoClock& tempoClock) : progr
     board.onFretClicked = [this](int string, int fret) { fretClicked(string, fret); };
     addAndMakeVisible(board);
     addChildComponent(jam);
+    addChildComponent(chordPage);
+    chordPage.onUseInJam = [this](const juce::String& chords)
+    {
+        jam.setGrid(chords);
+        showMode(Mode::jam);
+    };
 
     // A minor pentatonic, until the saved choices are read
     namingBox.setSelectedId(1, juce::dontSendNotification);
+    fretsBox.setSelectedId(1, juce::dontSendNotification);
     shapeBox.setSelectedId(1, juce::dontSendNotification);
     labelBox.setSelectedId(1, juce::dontSendNotification);
     directionBox.setSelectedId(1, juce::dontSendNotification);
@@ -115,6 +129,7 @@ PracticeTab::PracticeTab(const juce::File& file, TempoClock& tempoClock) : progr
     loadProgress();
 
     namingBox.onChange = directionBox.onChange = notesBox.onChange = rootBox.onChange = shapeBox.onChange = [this] { updateControls(); };
+    fretsBox.onChange = [this] { updateShownFrets(); };
     labelBox.onChange = [this] { updateBoard(); };
     positionBox.onChange = [this] { positionId = juce::jmax(1, positionBox.getSelectedId()); updateBoard(); };
 
@@ -151,6 +166,7 @@ void PracticeTab::updateControls()
     layoutNameButtons();
     board.setNaming(naming);
     jam.setNaming(naming);
+    chordPage.setNaming(naming);
 
     // The box forgets its selection when the text of the selected item changes.
     const int root = rootPitch();
@@ -180,6 +196,7 @@ void PracticeTab::showMode(Mode newMode)
     mode = newMode;
     exploreButton.setToggleState(mode == Mode::explore, juce::dontSendNotification);
     quizButton.setToggleState(mode == Mode::quiz, juce::dontSendNotification);
+    chordButton.setToggleState(mode == Mode::chord, juce::dontSendNotification);
     jamButton.setToggleState(mode == Mode::jam, juce::dontSendNotification);
     if (mode != Mode::quiz && quizRunning())
         stopQuiz();
@@ -190,11 +207,28 @@ void PracticeTab::showMode(Mode newMode)
         c->setVisible(mode == Mode::quiz);
     for (auto* button : stringButtons)
         button->setVisible(mode == Mode::quiz);
-    board.setVisible(mode != Mode::jam);
+    board.setVisible(mode == Mode::explore || mode == Mode::quiz);
+    chordPage.setVisible(mode == Mode::chord);
+    if (mode == Mode::chord)
+        chordPage.startListening();
     jam.setVisible(mode == Mode::jam);
     jam.setPlayedMidi(shownMidi);
 
+    updateShownFrets();
     updateBoard();
+}
+
+void PracticeTab::updateShownFrets()
+{
+    const int choice = fretsBox.getSelectedId();
+    const int first = choice == 3 ? 12 : 0, last = choice == 2 ? 12 : Theory::numFrets;
+    // The quiz asks about the frets below 12, so they must be on screen.
+    if (mode == Mode::quiz && choice == 3)
+        board.setShownFrets(0, 12);
+    else
+        board.setShownFrets(first, last);
+    jam.setShownFrets(first, last);
+    chordPage.setShownFrets(first, last);
 }
 
 void PracticeTab::updateBoard()
@@ -203,6 +237,7 @@ void PracticeTab::updateBoard()
     using Style = FretboardView::Style;
 
     hintLabel.setText(mode == Mode::explore ? "Play a note to see it on the neck. Click a note to make it the root"
+                    : mode == Mode::chord   ? "Play a chord and let it ring"
                     : mode == Mode::jam     ? "Type the chords, press Play and improvise"
                     : namingQuiz()          ? "The neck shows a fret. Choose the name of its note"
                                             : "Find the note on your guitar, or click it on the neck", juce::dontSendNotification);
@@ -212,7 +247,7 @@ void PracticeTab::updateBoard()
 
     if (mode != Mode::quiz && showsEveryNote())
     {
-        board.setFretRange(-1, -1);
+        board.setPosition(nullptr);
         const bool intervals = labelBox.getSelectedId() == 2;
         for (int s = 0; s < Theory::numStrings; ++s)
             for (int f = 0; f <= Theory::numFrets; ++f)
@@ -229,15 +264,10 @@ void PracticeTab::updateBoard()
         const auto& chosen = shape();
         const auto root = Theory::chooseRoot(rootPitch(), chosen);
         const bool intervals = labelBox.getSelectedId() == 2;
-        int first = 0, last = Theory::numFrets;
-        const int position = positionId - 2;
-        if (position >= 0)
-        {
-            const auto p = Theory::positions(rootPitch(), chosen)[(size_t) position];
-            first = p.firstFret;
-            last = p.lastFret;
-        }
-        board.setFretRange(position >= 0 ? first : -1, last);
+        Theory::Position position { ' ', 0, Theory::numFrets };
+        if (positionId > 1)
+            position = Theory::positions(rootPitch(), chosen)[(size_t) positionId - 2];
+        board.setPosition(positionId > 1 ? &position : nullptr);
 
         for (int s = 0; s < Theory::numStrings; ++s)
             for (int f = 0; f <= Theory::numFrets; ++f)
@@ -246,13 +276,13 @@ void PracticeTab::updateBoard()
                 if (degree < 0)
                     continue;
                 const auto d = chosen.degrees[(size_t) degree];
-                marks.push_back({ s, f, f < first || f > last ? Style::faint : (d.semitones == 0 ? Style::root : Style::tone),
+                marks.push_back({ s, f, !position.contains(f) ? Style::faint : (d.semitones == 0 ? Style::root : Style::tone),
                                   utf8(intervals ? Theory::degreeName(d) : Theory::noteName(Theory::spell(root, d), naming)) });
             }
     }
     else
     {
-        board.setFretRange(-1, -1);
+        board.setPosition(nullptr);
         if (!quizRunning())
         {
             for (int s = 0; s < Theory::numStrings; ++s)
@@ -322,6 +352,7 @@ void PracticeTab::updateListening()
         fifo.finishedRead(fifo.getNumReady());
         heardMidi = shownMidi = ignoredMidi = -1;
         heardCount = 0;
+        chordPage.startListening();
         questionStart = nowSeconds();   // Time away from the page does not count
         startTimerHz(pollHz);
     }
@@ -360,6 +391,9 @@ void PracticeTab::listen()
         readBuffer.insert(readBuffer.end(), fifoData.data() + scope.startIndex1, fifoData.data() + scope.startIndex1 + scope.blockSize1);
         readBuffer.insert(readBuffer.end(), fifoData.data() + scope.startIndex2, fifoData.data() + scope.startIndex2 + scope.blockSize2);
     }
+
+    if (mode == Mode::chord)
+        chordPage.listen(readBuffer, inputRate.load());
 
     PitchDetector::Result result;
     if (!readBuffer.empty())   // Nothing arrives while the sound card is stopped
@@ -521,8 +555,8 @@ void PracticeTab::finishQuestion(bool shownByApp)
 void PracticeTab::paint(juce::Graphics& g)
 {
     g.fillAll(UiStyle::background);
-    if (mode == Mode::jam)
-        return;     // It draws its own cards
+    if (mode == Mode::jam || mode == Mode::chord)
+        return;     // They draw their own cards
     UiStyle::drawCard(g, controlArea);
     UiStyle::drawCard(g, boardArea);
     UiStyle::drawCard(g, infoArea);
@@ -665,7 +699,11 @@ void PracticeTab::resized()
     titleLabel.setBounds(header.removeFromLeft(105));
     namingBox.setBounds(header.removeFromRight(110).reduced(0, 6));
     header.removeFromRight(8);
+    fretsBox.setBounds(header.removeFromRight(115).reduced(0, 6));
+    header.removeFromRight(8);
     jamButton.setBounds(header.removeFromRight(60).reduced(0, 6));
+    header.removeFromRight(6);
+    chordButton.setBounds(header.removeFromRight(110).reduced(0, 6));
     header.removeFromRight(6);
     quizButton.setBounds(header.removeFromRight(120).reduced(0, 6));
     header.removeFromRight(6);
@@ -674,6 +712,7 @@ void PracticeTab::resized()
     hintLabel.setMinimumHorizontalScale(0.7f);
     area.removeFromTop(4);
     jam.setBounds(area);
+    chordPage.setBounds(area);
 
     controlArea = area.removeFromTop(54);
     area.removeFromTop(10);
@@ -729,6 +768,7 @@ void PracticeTab::loadProgress()
             box.setSelectedId(id, juce::dontSendNotification);
     };
     restore(namingBox, "naming");
+    restore(fretsBox, "frets");
     restore(rootBox, "root");
     restore(shapeBox, "shape");
     restore(labelBox, "labels");
@@ -758,6 +798,7 @@ void PracticeTab::saveProgress() const
 {
     juce::XmlElement xml("PRACTICE");
     xml.setAttribute("naming", namingBox.getSelectedId());
+    xml.setAttribute("frets", fretsBox.getSelectedId());
     xml.setAttribute("root", rootBox.getSelectedId());
     xml.setAttribute("shape", shapeBox.getSelectedId());
     xml.setAttribute("labels", labelBox.getSelectedId());

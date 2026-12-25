@@ -11,7 +11,7 @@
 namespace Theory
 {
     constexpr int numStrings = 6;
-    constexpr int numFrets = 15;                                     // Frets shown, besides the open string
+    constexpr int numFrets = 24;
     constexpr int openMidi[numStrings] = { 40, 45, 50, 55, 59, 64 }; // Standard tuning
     constexpr int letterPitch[7] = { 0, 2, 4, 5, 7, 9, 11 };         // C D E F G A B
 
@@ -159,7 +159,16 @@ namespace Theory
     }
 
     // One of the five CAGED hand positions, named after the open chord it is built around
-    struct Position { char letter; int firstFret; int lastFret; };
+    struct Position
+    {
+        char letter;
+        int firstFret, lastFret;
+        // The same hand position is found again 12 frets higher.
+        bool contains(int fret) const
+        {
+            return (fret >= firstFret && fret <= lastFret) || (fret >= firstFret + 12 && fret <= lastFret + 12);
+        }
+    };
 
     inline std::array<Position, 5> positions(int rootPitch, const Shape& shape)
     {
