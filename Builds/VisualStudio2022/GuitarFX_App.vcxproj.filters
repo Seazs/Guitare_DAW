@@ -1,17 +1,36 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
+
 <Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="GuitarFX\Source">
-      <UniqueIdentifier>{CBA2DCCD-1D2C-5CB2-5048-C7D8353D0443}</UniqueIdentifier>
+    <Filter Include="GuitarFX\Source\Practice">
+      <UniqueIdentifier>{4760B003-9E65-A1E5-6C1B-8A95F9CB289D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="GuitarFX\Source\Effects">
+      <UniqueIdentifier>{89ADDEA7-51A0-2D1D-D97C-8736577D5FA6}</UniqueIdentifier>
     </Filter>
     <Filter Include="GuitarFX\Source\Looper">
-      <UniqueIdentifier>{7D0D6B25-22F0-4A56-9B6C-1E2A7D1F2AC7}</UniqueIdentifier>
+      <UniqueIdentifier>{31D7DEB7-DE34-800A-0650-CE2DDF4A00EF}</UniqueIdentifier>
     </Filter>
-    <Filter Include="GuitarFX\Source\Practice">
-      <UniqueIdentifier>{7D0D6B25-22F0-4A56-9B6C-1E2A7D1F2AC8}</UniqueIdentifier>
+    <Filter Include="GuitarFX\Source\Tracks">
+      <UniqueIdentifier>{615BC61B-5894-3B0E-AF18-15F3E96269F3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="GuitarFX\Source\VST">
+      <UniqueIdentifier>{B827933F-667C-13E4-7462-E47648B64DFA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="GuitarFX\Source">
+      <UniqueIdentifier>{813D5C3D-4DB0-1390-1366-1FC5A1663FC8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="GuitarFX\Resources\Cabinets">
+      <UniqueIdentifier>{7C43E9BC-1044-CCFE-5FE9-9FD65FD27DC0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="GuitarFX\Resources">
+      <UniqueIdentifier>{16577CCF-F8C8-11F0-E228-E417E7187964}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="GuitarFX\Logo">
+      <UniqueIdentifier>{452DBA5D-EF7B-4DB0-3B6D-40F8AAFA4CA3}</UniqueIdentifier>
     </Filter>
     <Filter Include="GuitarFX">
-      <UniqueIdentifier>{CB74BE48-DB7F-3C97-627C-DABC57896C4C}</UniqueIdentifier>
+      <UniqueIdentifier>{4AA13905-3A30-52B0-7E6F-043F963895A0}</UniqueIdentifier>
     </Filter>
     <Filter Include="JUCE Modules\juce_audio_basics\audio_play_head">
       <UniqueIdentifier>{EB58F05A-A968-CEBE-40C4-107CDD8F240F}</UniqueIdentifier>
@@ -700,12 +719,6 @@
     <Filter Include="JUCE Library Code">
       <UniqueIdentifier>{7ED5A90E-41AF-A1EF-659B-37CEEAB9BA61}</UniqueIdentifier>
     </Filter>
-    <Filter Include="GuitarFX\effects">
-      <UniqueIdentifier>{70ffcd4b-8697-45b5-b25d-2b3b520c71ab}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="GuitarFX\vst">
-      <UniqueIdentifier>{e347f2ef-81e4-4c22-a55a-86143d665359}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\Source\Main.cpp">
@@ -714,8 +727,77 @@
     <ClCompile Include="..\..\Source\MainComponent.cpp">
       <Filter>GuitarFX\Source</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Source\StylePage.cpp">
+      <Filter>GuitarFX\Source</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\TempoBar.cpp">
+      <Filter>GuitarFX\Source</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\TunerView.cpp">
+      <Filter>GuitarFX\Source</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Source\TunerComponent.cpp">
       <Filter>GuitarFX\Source</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Practice\FretboardView.cpp">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Practice\PracticeTab.cpp">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Practice\JamPage.cpp">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\CabinetEffect.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\DelayEffect.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\DistortionEffect.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\EffectBase.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\NoiseGateEffect.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\Overdrive.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\PitchEffect.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\ReverbEffect.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\AmpEffect.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\EqEffect.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\CompressorEffect.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Effects\ChorusEffect.cpp">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Looper\LooperTab.cpp">
+      <Filter>GuitarFX\Source\Looper</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Tracks\TrackEngine.cpp">
+      <Filter>GuitarFX\Source\Tracks</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\Tracks\TracksWorkspace.cpp">
+      <Filter>GuitarFX\Source\Tracks</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\VST\VSTEffect.cpp">
+      <Filter>GuitarFX\Source\VST</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Source\VST\VSTPluginManager.cpp">
+      <Filter>GuitarFX\Source\VST</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_basics\audio_play_head\juce_AudioPlayHead.cpp">
       <Filter>JUCE Modules\juce_audio_basics\audio_play_head</Filter>
@@ -853,6 +935,9 @@
       <Filter>JUCE Modules\juce_audio_basics\utilities</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_basics\juce_audio_basics.cpp">
+      <Filter>JUCE Modules\juce_audio_basics</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_basics\juce_audio_basics.mm">
       <Filter>JUCE Modules\juce_audio_basics</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_devices\audio_io\juce_AudioDeviceManager.cpp">
@@ -1104,6 +1189,9 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_devices\native\juce_CoreAudio_mac.cpp">
       <Filter>JUCE Modules\juce_audio_devices\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_devices\native\juce_CoreMidi_mac.mm">
+      <Filter>JUCE Modules\juce_audio_devices\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_devices\native\juce_DirectSound_windows.cpp">
       <Filter>JUCE Modules\juce_audio_devices\native</Filter>
     </ClCompile>
@@ -1135,6 +1223,9 @@
       <Filter>JUCE Modules\juce_audio_devices\sources</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_devices\juce_audio_devices.cpp">
+      <Filter>JUCE Modules\juce_audio_devices</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_devices\juce_audio_devices.mm">
       <Filter>JUCE Modules\juce_audio_devices</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_formats\codecs\flac\libFLAC\deduplication\bitreader_read_rice_signed_block.c">
@@ -1323,8 +1414,14 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_formats\juce_audio_formats.cpp">
       <Filter>JUCE Modules\juce_audio_formats</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_formats\juce_audio_formats.mm">
+      <Filter>JUCE Modules\juce_audio_formats</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors\format\juce_AudioPluginFormatManagerHelpers.cpp">
       <Filter>JUCE Modules\juce_audio_processors\format</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors\format_types\juce_AudioUnitPluginFormat.mm">
+      <Filter>JUCE Modules\juce_audio_processors\format_types</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors\format_types\juce_AudioUnitPluginFormat_test.cpp">
       <Filter>JUCE Modules\juce_audio_processors\format_types</Filter>
@@ -1369,6 +1466,9 @@
       <Filter>JUCE Modules\juce_audio_processors\utilities</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors\juce_audio_processors.cpp">
+      <Filter>JUCE Modules\juce_audio_processors</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors\juce_audio_processors.mm">
       <Filter>JUCE Modules\juce_audio_processors</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors_headless\format\juce_AudioPluginFormat.cpp">
@@ -1551,6 +1651,9 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors_headless\format_types\VST3_SDK\public.sdk\source\vst\hosting\module_linux.cpp">
       <Filter>JUCE Modules\juce_audio_processors_headless\format_types\VST3_SDK\public.sdk\source\vst\hosting</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors_headless\format_types\VST3_SDK\public.sdk\source\vst\hosting\module_mac.mm">
+      <Filter>JUCE Modules\juce_audio_processors_headless\format_types\VST3_SDK\public.sdk\source\vst\hosting</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors_headless\format_types\VST3_SDK\public.sdk\source\vst\hosting\module_win32.cpp">
       <Filter>JUCE Modules\juce_audio_processors_headless\format_types\VST3_SDK\public.sdk\source\vst\hosting</Filter>
     </ClCompile>
@@ -1591,6 +1694,9 @@
       <Filter>JUCE Modules\juce_audio_processors_headless\format_types\VST3_SDK\public.sdk\source\vst</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors_headless\format_types\juce_ARAHosting.cpp">
+      <Filter>JUCE Modules\juce_audio_processors_headless\format_types</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors_headless\format_types\juce_AudioUnitPluginFormatHeadless.mm">
       <Filter>JUCE Modules\juce_audio_processors_headless\format_types</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors_headless\format_types\juce_LADSPAPluginFormatHeadless.cpp">
@@ -1674,6 +1780,9 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors_headless\juce_audio_processors_headless.cpp">
       <Filter>JUCE Modules\juce_audio_processors_headless</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors_headless\juce_audio_processors_headless.mm">
+      <Filter>JUCE Modules\juce_audio_processors_headless</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_processors_headless\juce_audio_processors_headless_ara.cpp">
       <Filter>JUCE Modules\juce_audio_processors_headless</Filter>
     </ClCompile>
@@ -1707,10 +1816,16 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\gui\juce_MPEKeyboardComponent.cpp">
       <Filter>JUCE Modules\juce_audio_utils\gui</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\native\juce_AudioCDBurner_mac.mm">
+      <Filter>JUCE Modules\juce_audio_utils\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\native\juce_AudioCDBurner_windows.cpp">
       <Filter>JUCE Modules\juce_audio_utils\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\native\juce_AudioCDReader_linux.cpp">
+      <Filter>JUCE Modules\juce_audio_utils\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\native\juce_AudioCDReader_mac.mm">
       <Filter>JUCE Modules\juce_audio_utils\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\native\juce_AudioCDReader_windows.cpp">
@@ -1719,7 +1834,13 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\native\juce_BluetoothMidiDevicePairingDialogue_android.cpp">
       <Filter>JUCE Modules\juce_audio_utils\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\native\juce_BluetoothMidiDevicePairingDialogue_ios.mm">
+      <Filter>JUCE Modules\juce_audio_utils\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\native\juce_BluetoothMidiDevicePairingDialogue_linux.cpp">
+      <Filter>JUCE Modules\juce_audio_utils\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\native\juce_BluetoothMidiDevicePairingDialogue_mac.mm">
       <Filter>JUCE Modules\juce_audio_utils\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\native\juce_BluetoothMidiDevicePairingDialogue_windows.cpp">
@@ -1732,6 +1853,9 @@
       <Filter>JUCE Modules\juce_audio_utils\players</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\juce_audio_utils.cpp">
+      <Filter>JUCE Modules\juce_audio_utils</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_utils\juce_audio_utils.mm">
       <Filter>JUCE Modules\juce_audio_utils</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\containers\juce_AbstractFifo.cpp">
@@ -1872,6 +1996,9 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Files_linux.cpp">
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Files_mac.mm">
+      <Filter>JUCE Modules\juce_core\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Files_windows.cpp">
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
@@ -1893,7 +2020,13 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Network_linux.cpp">
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Network_mac.mm">
+      <Filter>JUCE Modules\juce_core\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Network_windows.cpp">
+      <Filter>JUCE Modules\juce_core\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_ObjCHelpers_mac_test.mm">
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_PlatformTimer_generic.cpp">
@@ -1902,16 +2035,25 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_PlatformTimer_windows.cpp">
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Process_mac.mm">
+      <Filter>JUCE Modules\juce_core\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Registry_windows.cpp">
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_RuntimePermissions_android.cpp">
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Strings_mac.mm">
+      <Filter>JUCE Modules\juce_core\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_SystemStats_android.cpp">
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_SystemStats_linux.cpp">
+      <Filter>JUCE Modules\juce_core\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_SystemStats_mac.mm">
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_SystemStats_wasm.cpp">
@@ -1924,6 +2066,9 @@
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Threads_linux.cpp">
+      <Filter>JUCE Modules\juce_core\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Threads_mac.mm">
       <Filter>JUCE Modules\juce_core\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\native\juce_Threads_windows.cpp">
@@ -2094,6 +2239,9 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\juce_core.cpp">
       <Filter>JUCE Modules\juce_core</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\juce_core.mm">
+      <Filter>JUCE Modules\juce_core</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_core\juce_core_CompilationTime.cpp">
       <Filter>JUCE Modules\juce_core</Filter>
     </ClCompile>
@@ -2125,6 +2273,9 @@
       <Filter>JUCE Modules\juce_data_structures\values</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_data_structures\juce_data_structures.cpp">
+      <Filter>JUCE Modules\juce_data_structures</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_data_structures\juce_data_structures.mm">
       <Filter>JUCE Modules\juce_data_structures</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_dsp\containers\juce_AudioBlock_test.cpp">
@@ -2232,6 +2383,9 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_dsp\juce_dsp.cpp">
       <Filter>JUCE Modules\juce_dsp</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_dsp\juce_dsp.mm">
+      <Filter>JUCE Modules\juce_dsp</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_events\broadcasters\juce_ActionBroadcaster.cpp">
       <Filter>JUCE Modules\juce_events\broadcasters</Filter>
     </ClCompile>
@@ -2271,6 +2425,12 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_events\messages\juce_MessageManager.cpp">
       <Filter>JUCE Modules\juce_events\messages</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_events\native\juce_MessageManager_ios.mm">
+      <Filter>JUCE Modules\juce_events\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_events\native\juce_MessageManager_mac.mm">
+      <Filter>JUCE Modules\juce_events\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_events\native\juce_Messaging_android.cpp">
       <Filter>JUCE Modules\juce_events\native</Filter>
     </ClCompile>
@@ -2293,6 +2453,9 @@
       <Filter>JUCE Modules\juce_events\timers</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_events\juce_events.cpp">
+      <Filter>JUCE Modules\juce_events</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_events\juce_events.mm">
       <Filter>JUCE Modules\juce_events</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\colour\juce_Colour.cpp">
@@ -2820,6 +2983,9 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\images\juce_ImageFileFormat.cpp">
       <Filter>JUCE Modules\juce_graphics\images</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\native\juce_CoreGraphicsContext_mac.mm">
+      <Filter>JUCE Modules\juce_graphics\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\native\juce_Direct2DGraphicsContext_windows.cpp">
       <Filter>JUCE Modules\juce_graphics\native</Filter>
     </ClCompile>
@@ -2848,6 +3014,9 @@
       <Filter>JUCE Modules\juce_graphics\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\native\juce_Fonts_linux.cpp">
+      <Filter>JUCE Modules\juce_graphics\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\native\juce_Fonts_mac.mm">
       <Filter>JUCE Modules\juce_graphics\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\native\juce_GraphicsContext_android.cpp">
@@ -2953,6 +3122,9 @@
       <Filter>JUCE Modules\juce_graphics\unicode</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\juce_graphics.cpp">
+      <Filter>JUCE Modules\juce_graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\juce_graphics.mm">
       <Filter>JUCE Modules\juce_graphics</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\juce_graphics_Harfbuzz.cpp">
@@ -3231,10 +3403,19 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\accessibility\juce_Accessibility_android.cpp">
       <Filter>JUCE Modules\juce_gui_basics\native\accessibility</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\accessibility\juce_Accessibility_ios.mm">
+      <Filter>JUCE Modules\juce_gui_basics\native\accessibility</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\accessibility\juce_Accessibility_mac.mm">
+      <Filter>JUCE Modules\juce_gui_basics\native\accessibility</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\accessibility\juce_Accessibility_windows.cpp">
       <Filter>JUCE Modules\juce_gui_basics\native\accessibility</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\accessibility\juce_AccessibilityElement_windows.cpp">
+      <Filter>JUCE Modules\juce_gui_basics\native\accessibility</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\accessibility\juce_AccessibilitySharedCode_mac.mm">
       <Filter>JUCE Modules\juce_gui_basics\native\accessibility</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\accessibility\juce_AccessibilityTextHelpers_test.cpp">
@@ -3258,22 +3439,46 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_FileChooser_android.cpp">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_FileChooser_ios.mm">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_FileChooser_linux.cpp">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_FileChooser_mac.mm">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_FileChooser_windows.cpp">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_MainMenu_mac.mm">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_MouseCursor_mac.mm">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_NativeMessageBox_android.cpp">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_NativeMessageBox_ios.mm">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_NativeMessageBox_linux.cpp">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_NativeMessageBox_mac.mm">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_NativeMessageBox_windows.cpp">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_NSViewComponentPeer_mac.mm">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_ScopedDPIAwarenessDisabler.cpp">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_UIViewComponentPeer_ios.mm">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_VBlank_windows.cpp">
@@ -3282,7 +3487,13 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_Windowing_android.cpp">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_Windowing_ios.mm">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_Windowing_linux.cpp">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_Windowing_mac.mm">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_Windowing_windows.cpp">
@@ -3294,7 +3505,13 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_WindowUtils_android.cpp">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_WindowUtils_ios.mm">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_WindowUtils_linux.cpp">
+      <Filter>JUCE Modules\juce_gui_basics\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_WindowUtils_mac.mm">
       <Filter>JUCE Modules\juce_gui_basics\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\native\juce_WindowUtils_windows.cpp">
@@ -3438,6 +3655,9 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\juce_gui_basics.cpp">
       <Filter>JUCE Modules\juce_gui_basics</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_basics\juce_gui_basics.mm">
+      <Filter>JUCE Modules\juce_gui_basics</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\code_editor\juce_CodeDocument.cpp">
       <Filter>JUCE Modules\juce_gui_extra\code_editor</Filter>
     </ClCompile>
@@ -3498,7 +3718,13 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_AndroidViewComponent.cpp">
       <Filter>JUCE Modules\juce_gui_extra\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_AppleRemote_mac.mm">
+      <Filter>JUCE Modules\juce_gui_extra\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_HWNDComponent_windows.cpp">
+      <Filter>JUCE Modules\juce_gui_extra\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_NSViewComponent_mac.mm">
       <Filter>JUCE Modules\juce_gui_extra\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_PushNotifications_android.cpp">
@@ -3519,10 +3745,16 @@
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_SystemTrayIcon_windows.cpp">
       <Filter>JUCE Modules\juce_gui_extra\native</Filter>
     </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_UIViewComponent_ios.mm">
+      <Filter>JUCE Modules\juce_gui_extra\native</Filter>
+    </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_WebBrowserComponent_android.cpp">
       <Filter>JUCE Modules\juce_gui_extra\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_WebBrowserComponent_linux.cpp">
+      <Filter>JUCE Modules\juce_gui_extra\native</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_WebBrowserComponent_mac.mm">
       <Filter>JUCE Modules\juce_gui_extra\native</Filter>
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\native\juce_WebBrowserComponent_windows.cpp">
@@ -3533,6 +3765,12 @@
     </ClCompile>
     <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\juce_gui_extra.cpp">
       <Filter>JUCE Modules\juce_gui_extra</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_gui_extra\juce_gui_extra.mm">
+      <Filter>JUCE Modules\juce_gui_extra</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\JuceLibraryCode\BinaryData.cpp">
+      <Filter>JUCE Library Code</Filter>
     </ClCompile>
     <ClCompile Include="..\..\JuceLibraryCode\include_juce_audio_basics.cpp">
       <Filter>JUCE Library Code</Filter>
@@ -3556,9 +3794,6 @@
       <Filter>JUCE Library Code</Filter>
     </ClCompile>
     <ClCompile Include="..\..\JuceLibraryCode\include_juce_audio_utils.cpp">
-      <Filter>JUCE Library Code</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\JuceLibraryCode\BinaryData.cpp">
       <Filter>JUCE Library Code</Filter>
     </ClCompile>
     <ClCompile Include="..\..\JuceLibraryCode\include_juce_core.cpp">
@@ -3591,73 +3826,109 @@
     <ClCompile Include="..\..\JuceLibraryCode\include_juce_gui_extra.cpp">
       <Filter>JUCE Library Code</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\CabinetEffect.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\DelayEffect.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\DistortionEffect.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\NoiseGateEffect.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\Overdrive.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\PitchEffect.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\ReverbEffect.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\TempoBar.cpp">
-      <Filter>GuitarFX\Source</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Practice\JamPage.cpp">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Practice\FretboardView.cpp">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Practice\PracticeTab.cpp">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\StylePage.cpp">
-      <Filter>GuitarFX\Source</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\TunerView.cpp">
-      <Filter>GuitarFX\Source</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\AmpEffect.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\EqEffect.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\CompressorEffect.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Effects\ChorusEffect.cpp">
-      <Filter>GuitarFX\effects</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\Looper\LooperTab.cpp">
-      <Filter>GuitarFX\Source\Looper</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\VST\VSTEffect.cpp">
-      <Filter>GuitarFX\vst</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Source\VST\VSTPluginManager.cpp">
-      <Filter>GuitarFX\vst</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Source\MainComponent.h">
       <Filter>GuitarFX\Source</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Source\UiStyle.h">
+      <Filter>GuitarFX\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\StylePage.h">
+      <Filter>GuitarFX\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\TempoClock.h">
+      <Filter>GuitarFX\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\TempoBar.h">
+      <Filter>GuitarFX\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\TunerView.h">
+      <Filter>GuitarFX\Source</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Source\TunerComponent.h">
       <Filter>GuitarFX\Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\FretboardView.h">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\FretQuiz.h">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\MusicTheory.h">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\PitchDetector.h">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\PracticeTab.h">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\JamPage.h">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\BackingBand.h">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Practice\ChordGrid.h">
+      <Filter>GuitarFX\Source\Practice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\CabinetEffect.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\DelayEffect.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\DistortionEffect.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\EffectBase.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\NoiseGateEffect.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\Overdrive.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\PitchEffect.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\ReverbEffect.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\AmpEffect.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\EqEffect.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\CompressorEffect.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\ChorusEffect.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\EffectDsp.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Effects\EffectVisuals.h">
+      <Filter>GuitarFX\Source\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Looper\LooperTab.h">
+      <Filter>GuitarFX\Source\Looper</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Tracks\TrackEngine.h">
+      <Filter>GuitarFX\Source\Tracks</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\Tracks\TracksWorkspace.h">
+      <Filter>GuitarFX\Source\Tracks</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\VST\VSTEffect.h">
+      <Filter>GuitarFX\Source\VST</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Source\VST\VSTPluginManager.h">
+      <Filter>GuitarFX\Source\VST</Filter>
     </ClInclude>
     <ClInclude Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_basics\audio_play_head\juce_AudioPlayHead.h">
       <Filter>JUCE Modules\juce_audio_basics\audio_play_head</Filter>
@@ -7808,93 +8079,101 @@
     <ClInclude Include="..\..\JuceLibraryCode\JuceHeader.h">
       <Filter>JUCE Library Code</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\CabinetEffect.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\DelayEffect.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\DistortionEffect.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\EffectBase.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\NoiseGateEffect.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\Overdrive.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\PitchEffect.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\ReverbEffect.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\TempoClock.h">
-      <Filter>GuitarFX\Source</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\TempoBar.h">
-      <Filter>GuitarFX\Source</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Practice\JamPage.h">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Practice\BackingBand.h">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Practice\ChordGrid.h">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Practice\FretboardView.h">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Practice\FretQuiz.h">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Practice\MusicTheory.h">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Practice\PitchDetector.h">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Practice\PracticeTab.h">
-      <Filter>GuitarFX\Source\Practice</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\StylePage.h">
-      <Filter>GuitarFX\Source</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\TunerView.h">
-      <Filter>GuitarFX\Source</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\AmpEffect.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\EqEffect.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\CompressorEffect.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\ChorusEffect.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\EffectDsp.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\Effects\EffectVisuals.h">
-      <Filter>GuitarFX\effects</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\VST\VSTEffect.h">
-      <Filter>GuitarFX\vst</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Source\VST\VSTPluginManager.h">
-      <Filter>GuitarFX\vst</Filter>
-    </ClInclude>
-    <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\..\Resources\Cabinets\Res Barefoot 1.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Barefoot 2.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Barefoot 3.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Barefoot 4.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Barefoot 5.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Barefoot 6.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Barefoot 7.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Barefoot 8.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Barefoot 9.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Barefoot X.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Psycho 1.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Psycho 2.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Psycho 3.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Psycho 4.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Psycho 5.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Psycho 6.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Psycho 7.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Psycho 8.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Psycho 9.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Psycho X.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Red Giant 1.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Red Giant 2.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Red Giant 3.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Red Giant 4.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Red Giant 5.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Red Giant 6.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Red Giant 7.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Red Giant 8.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Red Giant 9.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\Resources\Cabinets\Res Red Giant X.wav">
+      <Filter>GuitarFX\Resources\Cabinets</Filter>
+    </None>
+    <None Include="..\..\imgs\logo\GuitarFX-1I.svg">
+      <Filter>GuitarFX\Logo</Filter>
+    </None>
     <None Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_audio_devices\native\asio\LICENSE.txt">
       <Filter>JUCE Modules\juce_audio_devices\native\asio</Filter>
     </None>
@@ -7967,14 +8246,13 @@
     <None Include="C:\Users\alexandre\Desktop\musique\JUCE\modules\juce_graphics\unicode\sheenbidi\JUCE_CHANGES.txt">
       <Filter>JUCE Modules\juce_graphics\unicode\sheenbidi</Filter>
     </None>
+    <None Include=".\icon.ico">
+      <Filter>JUCE Library Code</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include=".\resources.rc">
       <Filter>JUCE Library Code</Filter>
     </ResourceCompile>
-    <ResourceCompile Include="app.rc" />
-  </ItemGroup>
-  <ItemGroup>
-    <Image Include="..\..\imgs\logo\GuitarFX-1I.ico" />
   </ItemGroup>
 </Project>

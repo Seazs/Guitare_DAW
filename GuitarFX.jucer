@@ -122,6 +122,9 @@
         <FILE id="CabIR29" name="Res Red Giant X.wav" compile="0" resource="1" file="Resources/Cabinets/Res Red Giant X.wav"/>
       </GROUP>
     </GROUP>
+    <GROUP id="{7A1C52E0-3D8B-4C1F-9E57-2B6F0A94C3D1}" name="Logo">
+      <FILE id="LogoI1" name="GuitarFX-1I.svg" compile="0" resource="0" file="imgs/logo/GuitarFX-1I.svg"/>
+    </GROUP>
   </MAINGROUP>
   <MODULES>
     <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
@@ -139,9 +142,10 @@
     <MODULE id="juce_gui_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
     <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
   </MODULES>
-  <JUCEOPTIONS JUCE_STRICT_REFCOUNTEDPOINTER="1" JUCE_ASIO="1" JUCE_PLUGINHOST_VST3="1"/>
+  <JUCEOPTIONS JUCE_STRICT_REFCOUNTEDPOINTER="1" JUCE_ASIO="1" JUCE_PLUGINHOST_VST3="1"
+               JUCE_USE_WINRT_MIDI="1"/>
   <EXPORTFORMATS>
-    <VS2022 targetFolder="Builds/VisualStudio2022">
+    <VS2022 targetFolder="Builds/VisualStudio2022" smallIcon="LogoI1" bigIcon="LogoI1">
       <CONFIGURATIONS>
         <CONFIGURATION isDebug="1" name="Debug" targetName="GuitarFX"/>
         <CONFIGURATION isDebug="0" name="Release" targetName="GuitarFX"/>
